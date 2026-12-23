@@ -15,28 +15,60 @@
         body { font-family: 'Inter', sans-serif; }
         /* Custom slider styles for better consistency */
         input[type=range] {
-            -webkit-appearance: none; 
-            background: transparent; 
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            background: #cbd5e1;
+            border-radius: 4px;
+            outline: none;
         }
         input[type=range]::-webkit-slider-thumb {
             -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2563eb;
+            border: 2px solid #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+            cursor: pointer;
+        }
+        input[type=range]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2563eb;
+            border: 2px solid #fff;
+            cursor: pointer;
+        }
+        #canvas-container { touch-action: none; }
+        @media (max-width: 640px) {
+            #ui-panel { max-height: min(70vh, 520px); }
+            #ui-panel.collapsed #ui-panel-body { display: none; }
         }
     </style>
 </head>
-<body class="bg-slate-50 overflow-hidden">
+<body class="bg-slate-50 min-h-screen">
 
-<div id="canvas-container" data-gl-host class="w-screen h-screen block"></div>
+<div class="relative w-full h-[62vh] min-h-[320px] sm:h-screen">
+<div id="canvas-container" data-gl-host class="absolute inset-0 w-full h-full block"></div>
+
+<a href="index.html" class="absolute top-4 left-4 z-20 inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/90 text-sm font-semibold text-blue-600 shadow-sm min-h-[44px]">
+    <span>←</span><span data-i18n="nav.back">Back to Topics</span>
+</a>
 
 <!-- Control Panel -->
-<div class="absolute top-5 right-5 w-80 bg-white/90 backdrop-blur-md p-6 rounded-2xl shadow-xl border border-white/20 z-10">
-    <div class="flex justify-between items-center mb-4 border-b border-slate-200 pb-2">
-        <h2 class="text-xl font-bold text-slate-800" data-i18n="controls.title">Apparatus Controls</h2>
-        <div class="flex gap-1">
-             <button onclick="setLanguage('zh-hk')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100" data-lang="zh-hk">繁</button>
-             <button onclick="setLanguage('zh-cn')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100" data-lang="zh-cn">简</button>
-             <button onclick="setLanguage('en')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100 bg-blue-600 text-white" data-lang="en">EN</button>
+<div id="ui-panel" class="absolute top-4 right-4 left-4 sm:left-auto sm:w-80 max-w-[calc(100vw-2rem)] bg-white/90 backdrop-blur-md p-4 sm:p-6 rounded-2xl shadow-xl border border-white/20 z-10 overflow-y-auto">
+    <div class="flex justify-between items-center mb-4 border-b border-slate-200 pb-2 gap-2">
+        <h2 class="text-lg sm:text-xl font-bold text-slate-800" data-i18n="controls.title">Apparatus Controls</h2>
+        <div class="flex gap-1 items-center">
+             <button onclick="setLanguage('zh-hk')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100 min-h-[36px]" data-lang="zh-hk">繁</button>
+             <button onclick="setLanguage('zh-cn')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100 min-h-[36px]" data-lang="zh-cn">简</button>
+             <button onclick="setLanguage('en')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100 bg-blue-600 text-white min-h-[36px]" data-lang="en">EN</button>
+             <button id="panel-toggle" type="button" class="sm:hidden px-2 py-1 rounded-lg bg-slate-100 text-xs font-semibold min-h-[36px]" data-i18n="panel.toggle">Hide</button>
         </div>
     </div>
+    <div id="ui-panel-body">
     
     <div class="mb-5">
         <div class="flex justify-between mb-1">
@@ -89,6 +121,8 @@
         </svg>
         <span data-i18n="button.explain">How it works?</span>
     </button>
+    </div>
+</div>
 </div>
 
 <!-- Explanation Modal -->
@@ -132,7 +166,7 @@
                         <span data-i18n="modal.interpret.down">...the lever pushes the balance end <strong>DOWN</strong>.</span>
                     </li>
                 </ul>
-                <div class="mt-3 text-xs bg-slate-100 p-3 rounded-lg text-center font-mono text-slate-600">
+                <div class="mt-3 text-xs bg-slate-100 p-3 rounded-lg text-center font-mono text-slate-600" data-i18n="modal.formula.balance">
                     Balance Reading (g) = (Force / 9.81) × 1000
                 </div>
             </div>
@@ -152,6 +186,8 @@
     let current = 1.0, bField = 0.5, wireLength = 2.0;
     let targetFrameRot = 0, displayForceLen = 0;
     let userInteracted = false;
+    let lastTs = null;
+    let rafId = null;
     let camTheta = Math.PI / 4, camPhi = Math.acos(12 / Math.sqrt(15*15+12*12+15*15)), camRadius = Math.sqrt(15*15+12*12+15*15);
     const defaultCam = { theta: camTheta, phi: camPhi, radius: camRadius };
     const defaults = { current: 1.0, bField: 0.5, wireLength: 2.0 };
@@ -167,14 +203,21 @@
     }
 
     function init() {
+        if (typeof THREE === 'undefined') {
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+            return false;
+        }
         scene = new THREE.Scene();
         scene.background = new THREE.Color(0xf8fafc); // Slate-50
 
-        camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const host = containerEl();
+        const hw = Math.max(1, host.clientWidth);
+        const hh = Math.max(1, host.clientHeight);
+        camera = new THREE.PerspectiveCamera(40, hw / hh, 0.1, 1000);
         updateCameraFromSpherical();
 
         renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setSize(hw, hh);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.shadowMap.enabled = true;
         containerEl().appendChild(renderer.domElement);
@@ -220,8 +263,12 @@
         southPole = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 1), new THREE.MeshStandardMaterial({ color: 0x2563eb })); // Blue-600
         yoke = new THREE.Mesh(new THREE.BoxGeometry(2, 0.4, 4), new THREE.MeshStandardMaterial({ color: 0x64748b }));
         
-        northPole.position.set(-6, -1, 1.5);
-        southPole.position.set(-6, -1, -1.5);
+        // Poles sit on ±X so B is perpendicular to the Z-axis active wire.
+        northPole.geometry = new THREE.BoxGeometry(1, 2, 2);
+        southPole.geometry = new THREE.BoxGeometry(1, 2, 2);
+        yoke.geometry = new THREE.BoxGeometry(4, 0.4, 2);
+        northPole.position.set(-7.6, -1, 0);
+        southPole.position.set(-4.4, -1, 0);
         yoke.position.set(-6, -2.2, 0);
         
         magGroup.add(northPole, southPole, yoke);
@@ -264,8 +311,8 @@
         // B-field arrows between poles
         bFieldArrows = new THREE.Group();
         for (let i = -1; i <= 1; i++) {
-            const a = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(-6, -1, 1.2), 2.4, 0xd97706, 0.35, 0.2);
-            a.position.x = -6 + i * 0.5;
+            const a = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-7.2, -1, 0), 2.4, 0xd97706, 0.35, 0.2);
+            a.position.z = i * 0.45;
             bFieldArrows.add(a);
         }
         scene.add(bFieldArrows);
@@ -284,7 +331,10 @@
         setupControls();
         setupCameraControls();
         setupModal();
-        animate();
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+        lastTs = null;
+        rafId = requestAnimationFrame(animate);
+        return true;
     }
 
     function setupCameraControls() {
@@ -292,7 +342,7 @@
         let isCameraDrag = false, startCamX, startCamY;
         let lastTouchDist = null, lastTouchX = null, lastTouchY = null;
 
-        const ignoreUI = (el) => el.closest('input, button, select, #modal-explain, .absolute.top-5');
+        const ignoreUI = (el) => el.closest('input, button, select, a, #modal-explain, #ui-panel');
 
         container.addEventListener('mousedown', (e) => {
             if (ignoreUI(e.target)) return;
@@ -361,9 +411,15 @@
         });
 
         window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
+            if (!camera || !renderer) return;
+            const host = containerEl();
+            const w = host.clientWidth;
+            const h = host.clientHeight;
+            if (w <= 0 || h <= 0) return;
+            camera.aspect = w / h;
             camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h);
         });
     }
 
@@ -440,9 +496,10 @@
         const force = bField * current * L_meters;
         document.getElementById('force-val').innerText = `${Math.abs(force).toFixed(4)} N`;
         
-        targetFrameRot = force * 3.0;
+        // Negative rotation lifts the left wire end (x = -6) when force > 0.
+        targetFrameRot = Math.max(-0.25, Math.min(0.25, -force * 3.0));
 
-        const forceAtP = -force;
+        const forceAtP = force;
         let reading = 0;
         if (forceAtP > 0) {
             reading = (forceAtP / GRAVITY_CONST) * 1000;
@@ -454,50 +511,58 @@
         activeSegment.scale.y = scale;
         endSegment.scale.y = scale;
         
-        const offset = 0.75 * scale;
+        const offset = 1.5 * scale;
         rail1.position.z = offset;
         rail2.position.z = -offset;
         activeSegment.position.z = 0;
         endSegment.position.z = 0;
         pInsulator.position.z = 0;
 
-        northPole.scale.z = scale;
-        southPole.scale.z = scale;
-        yoke.scale.z = scale;
-        
-        northPole.position.z = offset + 0.5 * scale;
-        southPole.position.z = -offset - 0.5 * scale;
-        yoke.scale.z = (offset * 2 + 1) / 4;
+        northPole.scale.z = Math.max(1, scale);
+        southPole.scale.z = Math.max(1, scale);
+        yoke.scale.z = Math.max(1, scale);
+
+        northPole.position.set(-7.6, -1, 0);
+        southPole.position.set(-4.4, -1, 0);
+        yoke.position.set(-6, -2.2, 0);
+        yoke.scale.x = 1;
 
         bFieldArrows.children.forEach((a, i) => {
-            a.position.set(-6 + (i - 1) * 0.5, -1, offset);
-            a.setLength(Math.max(0.8, offset * 2), 0.35, 0.2);
-            a.setDirection(new THREE.Vector3(0, 0, -1));
+            a.position.set(-7.2, -1, (i - 1) * 0.45 * Math.max(1, scale * 0.6));
+            a.setLength(2.4, 0.35, 0.2);
+            a.setDirection(new THREE.Vector3(1, 0, 0));
         });
 
-        forceArrow.userData.targetLen = Math.abs(force) > 0.0005 ? Math.abs(force) * 200 : 0;
+        forceArrow.userData.targetLen = Math.abs(force) > 0.0005 ? Math.min(4.5, Math.abs(force) * 18) : 0;
         forceArrow.userData.dirY = force > 0 ? 1 : -1;
     }
 
-    function animate() {
-        requestAnimationFrame(animate);
+    function damp(currentVal, target, lambda, dt) {
+        return currentVal + (target - currentVal) * (1 - Math.exp(-lambda * dt));
+    }
+
+    function animate(ts) {
+        rafId = requestAnimationFrame(animate);
+        if (lastTs === null) { lastTs = ts; return; }
+        const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+        lastTs = ts;
 
         if (!userInteracted) {
-            current = 1.0 + Math.sin(Date.now() * 0.0005) * 1.5;
+            current = 1.0 + Math.sin(ts * 0.0005) * 1.5;
             document.getElementById('slider-current').value = current;
             document.getElementById('val-current').innerText = `${current.toFixed(1)} A`;
             updatePhysics();
-            camTheta += 0.0012;
+            camTheta += 0.072 * dt;
             updateCameraFromSpherical();
         }
 
-        frame.rotation.z += (targetFrameRot - frame.rotation.z) * 0.08;
+        frame.rotation.z = damp(frame.rotation.z, targetFrameRot, 8, dt);
         if (plate.userData.targetY !== undefined) {
-            plate.position.y += (plate.userData.targetY - plate.position.y) * 0.08;
+            plate.position.y = damp(plate.position.y, plate.userData.targetY, 8, dt);
         }
 
         const tLen = forceArrow.userData.targetLen || 0;
-        displayForceLen += (tLen - displayForceLen) * 0.08;
+        displayForceLen = damp(displayForceLen, tLen, 8, dt);
         if (displayForceLen > 0.05) {
             forceArrow.visible = true;
             forceArrow.setDirection(new THREE.Vector3(0, forceArrow.userData.dirY || 1, 0));
@@ -512,7 +577,7 @@
         currentParticles.visible = flow;
         if (flow) {
             const dir = current >= 0 ? 1 : -1;
-            const speed = 0.012 * Math.min(3, Math.abs(current));
+            const speed = 0.72 * Math.min(3, Math.abs(current)) * dt;
             currentParticles.children.forEach((p) => {
                 p.userData.t = (p.userData.t + speed * dir + 1) % 1;
                 const z = -half + p.userData.t * half * 2;
@@ -524,13 +589,24 @@
     }
 
     window.onload = () => {
-        setLanguage(currentLang);
         init();
+        setLanguage(currentLang, false);
+        const toggle = document.getElementById('panel-toggle');
+        const panel = document.getElementById('ui-panel');
+        if (toggle && panel) {
+            toggle.addEventListener('click', () => {
+                panel.classList.toggle('collapsed');
+                toggle.textContent = panel.classList.contains('collapsed') ? t('panel.show') : t('panel.toggle');
+            });
+        }
     };
 
     // Language Translation System
     const translations = {
         en: {
+            'nav.back': 'Back to Topics',
+            'panel.toggle': 'Hide',
+            'panel.show': 'Show',
             'controls.title': 'Apparatus Controls',
             'controls.current': 'Current (I)',
             'controls.bfield': 'Magnetic Field (B)',
@@ -553,9 +629,13 @@
             'modal.interpret.desc': 'The wire frame acts as a center-pivot <strong>lever</strong>.',
             'modal.interpret.up': 'If Magnetic Force pushes the wire end <strong>UP</strong>...',
             'modal.interpret.down': '...the lever pushes the balance end <strong>DOWN</strong>.',
+            'modal.formula.balance': 'Balance Reading (g) = (Force / 9.81) × 1000',
             'modal.close': 'Back to Simulation'
         },
         zh: {
+            'nav.back': '返回課題',
+            'panel.toggle': '隱藏',
+            'panel.show': '顯示',
             'controls.title': '實驗裝置控制',
             'controls.current': '電流 (I)',
             'controls.bfield': '磁場 (B)',
@@ -578,9 +658,13 @@
             'modal.interpret.desc': '線框作為一個中心支點的<strong>槓桿</strong>。',
             'modal.interpret.up': '如果磁力將線端推向<strong>上</strong>...',
             'modal.interpret.down': '...槓桿會將天平端推向<strong>下</strong>。',
+            'modal.formula.balance': '天平讀數 (g) = (力 / 9.81) × 1000',
             'modal.close': '返回模擬'
         },
         cn: {
+            'nav.back': '返回专题',
+            'panel.toggle': '隐藏',
+            'panel.show': '显示',
             'controls.title': '实验装置控制',
             'controls.current': '电流 (I)',
             'controls.bfield': '磁场 (B)',
@@ -603,6 +687,7 @@
             'modal.interpret.desc': '线框作为一个中心支点的<strong>杠杆</strong>。',
             'modal.interpret.up': '如果磁力将线端推向<strong>上</strong>...',
             'modal.interpret.down': '...杠杆会将天平端推向<strong>下</strong>。',
+            'modal.formula.balance': '天平读数 (g) = (力 / 9.81) × 1000',
             'modal.close': '返回模拟'
         }
     };
@@ -611,32 +696,40 @@
     let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : (localStorage.getItem('preferred_language') || 'en'));
     if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
 
-    function setLanguage(lang) {
-        currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
-        
+    function t(key) {
+        const bundle = window.PhysicsI18n
+            ? PhysicsI18n.resolve(translations, currentLang)
+            : (translations[currentLang] || translations.en || {});
+        if (bundle && bundle[key] !== undefined) return bundle[key];
+        return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+    }
+
+    function setLanguage(lang, persist = true) {
+        currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+        if (persist) {
+            if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+            else localStorage.setItem('preferred_language', currentLang);
+        }
+
         document.querySelectorAll('[data-i18n]').forEach(el => {
             const key = el.getAttribute('data-i18n');
-            if (translations[lang] && translations[lang][key]) {
-                if (key.includes('interpret') || key.includes('desc')) {
-                    el.innerHTML = translations[lang][key];
-                } else {
-                    el.textContent = translations[lang][key];
-                }
-            }
+            const val = t(key);
+            if (val == null) return;
+            if (key.includes('interpret') || key.includes('desc')) el.innerHTML = val;
+            else el.textContent = val;
         });
-        
+
         document.querySelectorAll('.lang-btn').forEach(btn => {
-            if (btn.getAttribute('data-lang') === lang) {
-                btn.classList.add('bg-blue-600', 'text-white');
-                btn.classList.remove('text-slate-600');
-            } else {
-                btn.classList.remove('bg-blue-600', 'text-white');
-                btn.classList.add('text-slate-600');
-            }
+            const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
+            btn.classList.toggle('bg-blue-600', active);
+            btn.classList.toggle('text-white', active);
+            btn.classList.toggle('text-slate-600', !active);
         });
-        
-        document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-cn' || lang === 'cn' ? 'zh-CN' : lang === 'zh-hk' || lang === 'zh' ? 'zh-HK' : 'en');
+
+        document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-cn' ? 'zh-CN' : currentLang === 'zh-hk' ? 'zh-HK' : 'en');
+        const toggle = document.getElementById('panel-toggle');
+        const panel = document.getElementById('ui-panel');
+        if (toggle && panel) toggle.textContent = panel.classList.contains('collapsed') ? t('panel.show') : t('panel.toggle');
     }
 </script>
 

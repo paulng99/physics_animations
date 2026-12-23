@@ -17,6 +17,9 @@
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
     .glass { background: rgba(255,255,255,0.88); backdrop-filter: blur(10px); }
+    #sceneHost { min-height: 280px; }
+    @media (min-width: 640px) { #sceneHost { min-height: 360px; } }
+    input[type=range] { min-height: 44px; }
   </style>
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 text-slate-800">
@@ -28,6 +31,7 @@
       <div class="flex gap-2">
         <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" data-lang="en" onclick="updateLanguage('en')">EN</button>
         <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" data-lang="zh-hk" onclick="updateLanguage('zh-hk')">繁</button>
+        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" data-lang="zh-cn" onclick="updateLanguage('zh-cn')">简</button>
       </div>
     </div>
   </header>
@@ -38,27 +42,27 @@
       <p class="mt-3 text-slate-600 leading-relaxed" data-i18n="subtitle">Use a 3D conveyor experiment to connect force, displacement, time and efficiency with work, power and kinetic energy.</p>
     </section>
 
-    <section class="mt-6 grid xl:grid-cols-[1.45fr_1fr] gap-5" sim-shell>
+    <section class="mt-6 grid xl:grid-cols-[1.45fr_1fr] gap-5 sim-shell">
       <article class="sim-viewport glass rounded-3xl border border-white/70 p-4">
-        <div class="relative rounded-2xl border-2 border-slate-200 overflow-hidden bg-slate-50">
-          <canvas id="sceneCanvas" data-gl-host width="1200" height="640" class="w-full block touch-none cursor-grab active:cursor-grabbing" style="touch-action:none;min-height:360px"></canvas>
+        <div id="sceneHost" class="relative rounded-2xl border-2 border-slate-200 overflow-hidden bg-slate-50" data-gl-host>
+          <canvas id="sceneCanvas" width="1200" height="640" class="w-full block touch-none cursor-grab active:cursor-grabbing" style="touch-action:none;min-height:280px"></canvas>
           <div class="absolute top-3 left-3 flex flex-wrap gap-2 pointer-events-none">
             <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-red-600" data-i18n="legend.f">F — Force</span>
             <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-green-600" data-i18n="legend.v">v — Velocity</span>
-            <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-purple-600" data-i18n="legend.a">a / Power</span>
           </div>
-          <div class="absolute bottom-3 right-3 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="camHint">Drag to rotate • Scroll / pinch zoom</div>
+          <div class="absolute bottom-3 right-3 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none hidden sm:block" data-i18n="camHint">Drag to rotate • Scroll / pinch zoom</div>
         </div>
         <div class="mt-3 flex flex-wrap gap-2">
           <button id="resetBtn" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 font-semibold hover:bg-slate-300 transition min-h-[44px]" data-i18n="reset">Reset</button>
           <button id="resetCamBtn" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition min-h-[44px]" data-i18n="resetCam">Reset Camera</button>
           <button id="pauseBtn" class="px-4 py-2 rounded-xl bg-slate-700 text-white font-semibold hover:bg-slate-800 transition min-h-[44px]" data-i18n="pause">Pause</button>
         </div>
-        <div class="mt-4 grid sm:grid-cols-4 gap-3 text-sm">
-          <div class="rounded-xl border border-red-200 bg-red-50 px-3 py-2"><div class="text-red-700 font-semibold" data-i18n="wUseful">W<sub>useful</sub></div><div id="workOut" class="text-red-700 text-lg font-bold">0 J</div></div>
-          <div class="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2"><div class="text-blue-700 font-semibold" data-i18n="pUseful">P<sub>useful</sub></div><div id="powerOut" class="text-blue-700 text-lg font-bold">0 W</div></div>
+        <div class="mt-4 grid sm:grid-cols-5 gap-3 text-sm">
+          <div class="rounded-xl border border-red-200 bg-red-50 px-3 py-2"><div class="text-red-700 font-semibold" data-i18n="wIn" data-i18n-html>W<sub>in</sub></div><div id="winOut" class="text-red-700 text-lg font-bold">0 J</div></div>
+          <div class="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2"><div class="text-blue-700 font-semibold" data-i18n="wUseful" data-i18n-html>W<sub>useful</sub></div><div id="workOut" class="text-blue-700 text-lg font-bold">0 J</div></div>
+          <div class="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2"><div class="text-blue-700 font-semibold" data-i18n="pUseful" data-i18n-html>P<sub>useful</sub></div><div id="powerOut" class="text-blue-700 text-lg font-bold">0 W</div></div>
           <div class="rounded-xl border border-green-200 bg-green-50 px-3 py-2"><div class="text-green-700 font-semibold">v</div><div id="speedOut" class="text-green-700 text-lg font-bold">0 m/s</div></div>
-          <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2"><div class="text-amber-700 font-semibold">E<sub>k</sub></div><div id="keOut" class="text-amber-700 text-lg font-bold">0 J</div></div>
+          <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2"><div class="text-amber-700 font-semibold" data-i18n-html>E<sub>k</sub></div><div id="keOut" class="text-amber-700 text-lg font-bold">0 J</div></div>
         </div>
       </article>
 
@@ -80,10 +84,10 @@
         <div class="glass rounded-2xl border border-white/70 p-4 text-sm">
           <h2 class="font-semibold text-slate-900 mb-2" data-i18n="formulaTitle">Formula Bank</h2>
           <ul class="list-disc ml-5 space-y-1 text-slate-700">
-            <li>W<sub>in</sub> = Fs (constant-speed conveyor)</li>
-            <li>W<sub>useful</sub> = η · W<sub>in</sub></li>
-            <li>P<sub>useful</sub> = W<sub>useful</sub> / t</li>
-            <li>v = s / t · E<sub>k</sub> = ½ mv² (cargo KE at speed v)</li>
+            <li data-i18n="formula.win" data-i18n-html>W<sub>in</sub> = Fs (constant-speed conveyor)</li>
+            <li data-i18n="formula.wuseful" data-i18n-html>W<sub>useful</sub> = η · W<sub>in</sub></li>
+            <li data-i18n="formula.puseful" data-i18n-html>P<sub>useful</sub> = W<sub>useful</sub> / t</li>
+            <li data-i18n="formula.ek" data-i18n-html>v = s / t · E<sub>k</sub> = ½ mv² (cargo KE at speed v)</li>
           </ul>
         </div>
       </aside>
@@ -104,6 +108,7 @@
       timeValue: document.getElementById('timeValue'),
       massValue: document.getElementById('massValue'),
       effValue: document.getElementById('effValue'),
+      winOut: document.getElementById('winOut'),
       workOut: document.getElementById('workOut'),
       powerOut: document.getElementById('powerOut'),
       speedOut: document.getElementById('speedOut'),
@@ -122,11 +127,17 @@
         mass: 'Mass m (kg)',
         efficiencyInput: 'Efficiency (%)',
         formulaTitle: 'Formula Bank',
-        wUseful: 'Useful W',
-        pUseful: 'Useful P',
+        'formula.win': 'W<sub>in</sub> = Fs (constant-speed conveyor)',
+        'formula.wuseful': 'W<sub>useful</sub> = η · W<sub>in</sub>',
+        'formula.puseful': 'P<sub>useful</sub> = W<sub>useful</sub> / t',
+        'formula.ek': 'v = s / t · E<sub>k</sub> = ½ mv² (cargo KE at speed v)',
+        wIn: 'W<sub>in</sub>',
+        wUseful: 'W<sub>useful</sub>',
+        pUseful: 'P<sub>useful</sub>',
         reset: 'Reset', resetCam: 'Reset Camera', pause: 'Pause', resume: 'Resume',
         camHint: 'Drag to rotate • Scroll / pinch zoom',
-        'legend.f': 'F — Force', 'legend.v': 'v — Velocity', 'legend.a': 'a / Power'
+        'legend.f': 'F — Force', 'legend.v': 'v — Velocity',
+        'bar.win': 'Win', 'bar.wuseful': 'Wuseful', 'bar.ek': 'Ek'
       },
       'zh-hk': {
         back: '返回主題頁',
@@ -139,19 +150,63 @@
         mass: '質量 m (kg)',
         efficiencyInput: '效率 (%)',
         formulaTitle: '公式庫',
-        wUseful: '有用功 W',
-        pUseful: '有用功率 P',
+        'formula.win': 'W<sub>in</sub> = Fs（勻速輸送帶）',
+        'formula.wuseful': 'W<sub>useful</sub> = η · W<sub>in</sub>',
+        'formula.puseful': 'P<sub>useful</sub> = W<sub>useful</sub> / t',
+        'formula.ek': 'v = s / t · E<sub>k</sub> = ½ mv²（貨物在速率 v 的動能）',
+        wIn: 'W<sub>in</sub>',
+        wUseful: 'W<sub>useful</sub>',
+        pUseful: 'P<sub>useful</sub>',
         reset: '重設', resetCam: '重設視角', pause: '暫停', resume: '繼續',
         camHint: '拖曳旋轉 • 滾輪／雙指縮放',
-        'legend.f': 'F — 力', 'legend.v': 'v — 速度', 'legend.a': 'a / 功率'
+        'legend.f': 'F — 力', 'legend.v': 'v — 速度',
+        'bar.win': '輸入功', 'bar.wuseful': '有用功', 'bar.ek': '動能'
+      },
+      'zh-cn': {
+        back: '返回主题页',
+        title: '3D 功、能与功率分析器',
+        subtitle: '通过 3D 输送带实验，把力、位移、时间与效率联系到做功、功率及动能。',
+        controls: '控制面板',
+        force: '施加力 F (N)',
+        distance: '位移 s (m)',
+        time: '时间 t (s)',
+        mass: '质量 m (kg)',
+        efficiencyInput: '效率 (%)',
+        formulaTitle: '公式库',
+        'formula.win': 'W<sub>in</sub> = Fs（匀速输送带）',
+        'formula.wuseful': 'W<sub>useful</sub> = η · W<sub>in</sub>',
+        'formula.puseful': 'P<sub>useful</sub> = W<sub>useful</sub> / t',
+        'formula.ek': 'v = s / t · E<sub>k</sub> = ½ mv²（货物在速率 v 的动能）',
+        wIn: 'W<sub>in</sub>',
+        wUseful: 'W<sub>useful</sub>',
+        pUseful: 'P<sub>useful</sub>',
+        reset: '重置', resetCam: '重置视角', pause: '暂停', resume: '继续',
+        camHint: '拖曳旋转 • 滚轮／双指缩放',
+        'legend.f': 'F — 力', 'legend.v': 'v — 速度',
+        'bar.win': '输入功', 'bar.wuseful': '有用功', 'bar.ek': '动能'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
 
+    let currentLang = window.PhysicsI18n ? PhysicsI18n.get() : 'en';
     let camTheta = 0.65, camPhi = 1.05, camRadius = 15;
     let isCameraDrag = false, startCamX = 0, startCamY = 0;
     let paused = false;
+    let lastTs = null, rafId = null;
+    let lastW = 0, lastH = 0;
+    let scene, camera, renderer, canvas, box, forceArrow, velArrow, energyBars = [], barLabels = [];
+    let boxX = -4;
+
+    function t(key) {
+      const bundle = window.PhysicsI18n
+        ? PhysicsI18n.resolve(translations, currentLang)
+        : (translations[currentLang] || translations.en || {});
+      if (bundle && bundle[key] !== undefined) return bundle[key];
+      return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+    }
 
     function updateCameraFromSpherical() {
+      if (!camera) return;
       camera.position.x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
       camera.position.y = camRadius * Math.cos(camPhi);
       camera.position.z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
@@ -205,67 +260,63 @@
     function compute() {
       const F = Number(controls.force.value);
       const s = Number(controls.distance.value);
-      const t = Number(controls.time.value);
+      const tSec = Number(controls.time.value);
       const m = Number(controls.mass.value);
       const eff = Number(controls.efficiency.value) / 100;
-      // Constant-speed conveyor: input work Win = Fs; useful output scaled by η
       const Win = F * s;
       const W = eff * Win;
-      const Pin = Win / t;
-      const P = W / t;
-      const v = s / t;
+      const Pin = Win / tSec;
+      const P = W / tSec;
+      const v = s / tSec;
       const Ek = 0.5 * m * v * v;
-      return { F, s, t, m, eff, Win, W, Pin, P, v, Ek };
+      return { F, s, t: tSec, m, eff, Win, W, Pin, P, v, Ek };
     }
 
-    const canvas = document.getElementById('sceneCanvas');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf8fafc);
-    const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 200);
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    // camera spherical init applied after helpers defined below
+    function makeLabelSprite(text) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(15,23,42,0.82)';
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 28px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 128, 32);
+      const tex = new THREE.CanvasTexture(c);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(1.6, 0.4, 1);
+      sprite.userData.canvas = c;
+      sprite.userData.tex = tex;
+      return sprite;
+    }
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.72);
-    const light1 = new THREE.DirectionalLight(0xffffff, 0.85);
-    light1.position.set(7, 10, 6);
-    const light2 = new THREE.DirectionalLight(0x93c5fd, 0.45);
-    light2.position.set(-8, 6, -6);
-    scene.add(ambient, light1, light2);
-
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), new THREE.MeshStandardMaterial({ color: 0xe8eef7, roughness: 1 }));
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -1.1;
-    scene.add(floor);
-
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(10, 0.45, 2.2), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 }));
-    belt.position.set(0, -0.2, 0);
-    scene.add(belt);
-
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35, metalness: 0.1 }));
-    box.position.set(-4, 0.6, 0);
-    scene.add(box);
-
-    const forceArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 2, 0xDC2626, 0.45, 0.22);
-    const velArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1.6, 0x16A34A, 0.36, 0.2);
-    const accArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1.2, 0x9333EA, 0.32, 0.18);
-    scene.add(forceArrow, velArrow, accArrow);
-
-    const energyBars = [];
-    const barColors = [0xdc2626, 0x2563eb, 0xd97706];
-    for (let i = 0; i < 3; i += 1) {
-      const bar = new THREE.Mesh(
-        new THREE.BoxGeometry(0.6, 1, 0.6),
-        new THREE.MeshStandardMaterial({ color: barColors[i], roughness: 0.45 })
-      );
-      bar.position.set(3 + i * 0.95, -0.5, -2.4);
-      scene.add(bar);
-      energyBars.push(bar);
+    function refreshBarLabels() {
+      const keys = ['bar.win', 'bar.wuseful', 'bar.ek'];
+      barLabels.forEach((sprite, i) => {
+        const c = sprite.userData.canvas;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.fillStyle = 'rgba(15,23,42,0.82)';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 26px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(t(keys[i]), 128, 32);
+        sprite.userData.tex.needsUpdate = true;
+      });
     }
 
     function resizeRenderer() {
-      const w = canvas.clientWidth || 1200;
-      const h = canvas.clientHeight || 640;
+      if (!camera || !renderer || !canvas) return;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      if (w === lastW && h === lastH) return;
+      lastW = w; lastH = h;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -278,41 +329,46 @@
       out.timeValue.textContent = d.t.toFixed(1);
       out.massValue.textContent = d.m.toFixed(1);
       out.effValue.textContent = (d.eff * 100).toFixed(0);
+      out.winOut.textContent = `${d.Win.toFixed(1)} J`;
       out.workOut.textContent = `${d.W.toFixed(1)} J`;
       out.powerOut.textContent = `${d.P.toFixed(1)} W`;
       out.speedOut.textContent = `${d.v.toFixed(2)} m/s`;
       out.keOut.textContent = `${d.Ek.toFixed(1)} J`;
     }
 
-    let phase = 0;
-    function animate() {
+    function animate(ts) {
+      rafId = requestAnimationFrame(animate);
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (!renderer || !scene || !camera) return;
       const d = compute();
       if (!paused) {
-        phase += 0.01 + d.v * 0.01;
-        box.position.x = -4 + ((Math.sin(phase) + 1) / 2) * 8;
-        box.rotation.y += 0.012;
+        // Constant-speed conveyor: cargo travels linearly in +x at speed ∝ v
+        boxX += d.v * 0.35 * dt;
+        if (boxX > 4) boxX = -4;
+        box.position.x = boxX;
+        box.rotation.y = 0;
       }
 
       const base = new THREE.Vector3(box.position.x, box.position.y + 0.65, box.position.z + 0.55);
       forceArrow.position.copy(base);
-      forceArrow.setLength(1 + d.F / 70);
+      forceArrow.setDirection(new THREE.Vector3(1, 0, 0));
+      forceArrow.setLength(1 + d.F / 70, 0.45, 0.22);
       velArrow.position.copy(base.clone().add(new THREE.Vector3(0, 0.25, 0)));
-      velArrow.setLength(0.8 + d.v * 1.3);
-      accArrow.position.copy(base.clone().add(new THREE.Vector3(0, 0.5, 0)));
-      accArrow.setLength(0.7 + Math.min(1.6, d.P / 450));
+      velArrow.setDirection(new THREE.Vector3(1, 0, 0));
+      velArrow.setLength(0.8 + d.v * 1.3, 0.36, 0.2);
 
-      const workH = Math.max(0.25, Math.min(4.5, d.W / 900));
-      const powerH = Math.max(0.25, Math.min(4.5, d.P / 120));
-      const keH = Math.max(0.25, Math.min(4.5, d.Ek / 45));
-      const vals = [workH, powerH, keH];
-      vals.forEach((h, i) => {
+      const jMax = Math.max(d.Win, d.W, d.Ek, 1);
+      const vals = [d.Win, d.W, d.Ek];
+      vals.forEach((j, i) => {
+        const h = Math.max(0.25, Math.min(4.5, 0.25 + 4.25 * (j / jMax)));
         energyBars[i].scale.y = h;
         energyBars[i].position.y = -0.9 + h * 0.5;
+        if (barLabels[i]) barLabels[i].position.set(energyBars[i].position.x, -0.9 + h + 0.35, energyBars[i].position.z);
       });
 
-      resizeRenderer();
       renderer.render(scene, camera);
-      requestAnimationFrame(animate);
     }
 
     function resetAll() {
@@ -321,29 +377,93 @@
       controls.time.value = 8;
       controls.mass.value = 10;
       controls.efficiency.value = 85;
-      phase = 0;
+      boxX = -4;
+      if (box) box.position.x = boxX;
       paused = false;
-      document.getElementById('pauseBtn').textContent = translations[(window.PhysicsI18n ? PhysicsI18n.get() : 'en')].pause;
+      lastTs = null;
+      document.getElementById('pauseBtn').textContent = t('pause');
       camTheta = 0.65; camPhi = 1.05; camRadius = 15;
       updateCameraFromSpherical();
       updateOutputs();
     }
 
-    function updateLanguage(lang) {
-      (window.PhysicsI18n ? PhysicsI18n.set(lang) : localStorage.setItem('preferred_language', lang));
+    function updateLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
       document.querySelectorAll('[data-i18n]').forEach((el) => {
-        const key = el.getAttribute('data-i18n');
-        const text = translations[lang] && translations[lang][key];
-        if (text) el.textContent = text;
+        const val = t(el.getAttribute('data-i18n'));
+        if (el.hasAttribute('data-i18n-html')) el.innerHTML = val;
+        else el.textContent = val;
       });
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('.lang-btn').forEach((btn) => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('text-slate-600', !active);
       });
-      document.getElementById('pauseBtn').textContent = paused ? translations[lang].resume : translations[lang].pause;
+      document.getElementById('pauseBtn').textContent = paused ? t('resume') : t('pause');
+      refreshBarLabels();
+    }
+
+    function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
+      canvas = document.getElementById('sceneCanvas');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf8fafc);
+      camera = new THREE.PerspectiveCamera(48, 1, 0.1, 200);
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+      const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+      const light1 = new THREE.DirectionalLight(0xffffff, 0.85);
+      light1.position.set(7, 10, 6);
+      const light2 = new THREE.DirectionalLight(0x93c5fd, 0.45);
+      light2.position.set(-8, 6, -6);
+      scene.add(ambient, light1, light2);
+
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), new THREE.MeshStandardMaterial({ color: 0xe8eef7, roughness: 1 }));
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -1.1;
+      scene.add(floor);
+
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(10, 0.45, 2.2), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 }));
+      belt.position.set(0, -0.2, 0);
+      scene.add(belt);
+
+      box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35, metalness: 0.1 }));
+      box.position.set(-4, 0.6, 0);
+      scene.add(box);
+
+      forceArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 2, 0xDC2626, 0.45, 0.22);
+      velArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1.6, 0x16A34A, 0.36, 0.2);
+      scene.add(forceArrow, velArrow);
+
+      const barColors = [0xdc2626, 0x2563eb, 0xd97706];
+      const labelKeys = ['bar.win', 'bar.wuseful', 'bar.ek'];
+      for (let i = 0; i < 3; i += 1) {
+        const bar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.6, 1, 0.6),
+          new THREE.MeshStandardMaterial({ color: barColors[i], roughness: 0.45 })
+        );
+        bar.position.set(3 + i * 0.95, -0.5, -2.4);
+        scene.add(bar);
+        energyBars.push(bar);
+        const label = makeLabelSprite(t(labelKeys[i]));
+        label.position.set(bar.position.x, 0.4, bar.position.z);
+        scene.add(label);
+        barLabels.push(label);
+      }
+
+      setupCameraControls();
+      updateCameraFromSpherical();
+      resizeRenderer();
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+      rafId = requestAnimationFrame(animate);
+      return true;
     }
 
     Object.values(controls).forEach((el) => el.addEventListener('input', updateOutputs));
@@ -355,18 +475,15 @@
     });
     document.getElementById('pauseBtn').addEventListener('click', () => {
       paused = !paused;
-      const lang = (window.PhysicsI18n ? PhysicsI18n.get() : 'en');
-      document.getElementById('pauseBtn').textContent = paused ? translations[lang].resume : translations[lang].pause;
+      if (!paused) lastTs = null;
+      document.getElementById('pauseBtn').textContent = paused ? t('resume') : t('pause');
     });
 
-    setupCameraControls();
-    updateCameraFromSpherical();
+    initThree();
     updateOutputs();
-    updateLanguage((window.PhysicsI18n ? PhysicsI18n.get() : 'en'));
-    animate();
+    updateLanguage(currentLang, false);
   </script>
 
-    <!-- Practice Questions Widget -->
     <script src="practice_questions.js"></script>
     <script src="practice_questions_data.js"></script>
     <script>initPracticeQuestions('work_energy_power');</script>

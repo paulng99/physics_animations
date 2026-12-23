@@ -43,6 +43,7 @@
       <div class="flex gap-2">
         <button class="lang-btn px-3 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white min-h-[44px]" onclick="updateLanguage('en')" data-lang="en">EN</button>
         <button class="lang-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100 min-h-[44px]" onclick="updateLanguage('zh-hk')" data-lang="zh-hk">繁</button>
+        <button class="lang-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100 min-h-[44px]" onclick="updateLanguage('zh-cn')" data-lang="zh-cn">简</button>
       </div>
     </div>
   </header>
@@ -53,7 +54,7 @@
       <p class="mt-2 text-slate-600" data-i18n="subtitle">3D solid-ball animation with vx / vy vectors, plus x–t and y–t graphs.</p>
     </section>
 
-    <section class="mt-5 grid lg:grid-cols-12 gap-4">
+    <section class="mt-5 grid lg:grid-cols-12 gap-4 sim-shell">
       <article class="lg:col-span-8 space-y-4">
         <!-- 3D scene -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4">
@@ -147,7 +148,7 @@
             <li>x = (u cos θ) t</li>
             <li>y = h + (u sin θ) t − ½ g t²</li>
             <li>v<sub>y</sub> = u sin θ − g t</li>
-            <li>v<sub>x</sub> = u cos θ (constant)</li>
+            <li>v<sub>x</sub> = u cos θ <span data-i18n="formula.constant">(constant)</span></li>
           </ul>
         </div>
       </aside>
@@ -194,7 +195,7 @@
     let scene, camera, renderer;
     let ballMesh, trailLine, pathLine;
     let vxArrow, vyArrow, gArrow;
-    let groundMesh, launcherMesh;
+    let groundMesh, gridMesh, launcherMesh;
     let trailPositions = [];
 
     const defaultCamera = { radius: 55, theta: 0.85, phi: 1.15 };
@@ -207,9 +208,11 @@
     let paused = false;
     let t = 0;
     let lastFrame = 0;
-    let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : (localStorage.getItem('preferred_language') || 'en'));
-    if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
-    if (currentLang === 'zh' || currentLang === 'cn') currentLang = 'zh-hk';
+    let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : 'en');
+    let lastTs = null;
+    let rafId = null;
+    let graphCss = { xtW: 0, xtH: 0, ytW: 0, ytH: 0, dpr: 0 };
+    let worldSpan = { range: 80, height: 24 };
 
     const translations = {
       en: {
@@ -245,7 +248,8 @@
         'legend.vx': 'vₓ',
         'legend.vy': 'vᵧ',
         'legend.path': 'Path',
-        'legend.g': 'a = g'
+        'legend.g': 'a = g',
+        'formula.constant': '(constant)'
       },
       'zh-hk': {
         back: '返回主題頁',
@@ -280,9 +284,55 @@
         'legend.vx': 'vₓ',
         'legend.vy': 'vᵧ',
         'legend.path': '軌跡',
-        'legend.g': 'a = g'
+        'legend.g': 'a = g',
+        'formula.constant': '（常數）'
+      },
+      'zh-cn': {
+        back: '返回主题页',
+        title: '抛体运动 3D + 图像分析',
+        subtitle: '立体实心球动画，显示 vx / vy 向量，并附 x–t、y–t 图像。',
+        controls: '控制面板',
+        speed: '初速度 (u, m/s)',
+        angle: '发射角度 (°)',
+        height: '发射高度 (m)',
+        gravity: '重力加速度 (m/s²)',
+        launch: '发射',
+        pause: '暂停',
+        resume: '继续',
+        loop: '自动循环',
+        reset: '重置参数',
+        resetView: '重置视角',
+        preset45: '45° 最大射程',
+        presetHigh: '高抛',
+        readings: '计算读数',
+        timeFlight: '飞行时间',
+        range: '水平射程',
+        maxHeight: '最高高度',
+        vx: '水平速度 vx',
+        vy: '垂直速度 vy',
+        formulaTitle: 'HKDSE 重点公式',
+        threeTitle: '3D 轨迹',
+        'three.badge': '3D 实心球',
+        'three.hint': '拖曳旋转 • 滚轮／双指缩放',
+        xtHint: '水平位移',
+        ytHint: '垂直位移',
+        liveHint: '滑杆会即时更新轨迹；按「发射」播放 3D 球体动画。',
+        'legend.vx': 'vₓ',
+        'legend.vy': 'vᵧ',
+        'legend.path': '轨迹',
+        'legend.g': 'a = g',
+        'formula.constant': '（常数）'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
+
+    function tr(key) {
+      const bundle = window.PhysicsI18n
+        ? PhysicsI18n.resolve(translations, currentLang)
+        : (translations[currentLang] || translations.en || {});
+      if (bundle && bundle[key] !== undefined) return bundle[key];
+      return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+    }
 
     function getParameters() {
       const u = Number(controls.speed.value);
@@ -311,19 +361,54 @@
       return { vx: p.ux, vy: p.uy - p.g * time };
     }
 
+    function adaptWorld(p) {
+      worldSpan.range = Math.max(p.range, 20);
+      worldSpan.height = Math.max(p.maxHeight, 8);
+      if (!camera || !scene) return;
+      const span = Math.max(worldSpan.range * 1.35, worldSpan.height * 2.2, 80);
+      camera.far = Math.max(500, span * 3);
+      camera.updateProjectionMatrix();
+      if (scene.fog) {
+        scene.fog.near = Math.max(80, span * 0.55);
+        scene.fog.far = Math.max(180, span * 1.45);
+      }
+      if (groundMesh) {
+        groundMesh.scale.set(Math.max(1, span / 200), 1, Math.max(1, span / 80));
+        groundMesh.position.set(worldSpan.range * 0.45, 0, 0);
+      }
+      if (gridMesh) {
+        gridMesh.scale.setScalar(Math.max(1, span / 120));
+        gridMesh.position.set(worldSpan.range * 0.45, 0.02, 0);
+      }
+    }
+
+    function viewScale(p) {
+      return Math.max(1, p.range / 70, p.maxHeight / 22);
+    }
+
     function setCameraFromState() {
-      const lookX = Math.max(getParameters().range * 0.35, 8);
+      if (!camera) return;
+      const p = getParameters();
+      const lookX = Math.max(p.range * 0.45, 8);
+      const lookY = Math.max(p.maxHeight * 0.35, 4);
+      const radiusMax = Math.max(120, p.range * 0.85, p.maxHeight * 2.2);
+      const needed = Math.max(defaultCamera.radius, p.range * 0.62, p.maxHeight * 1.6);
+      if (cameraState.radius < needed) cameraState.radius = needed;
+      cameraState.radius = Math.min(Math.max(cameraState.radius, 20), radiusMax);
       const sinPhi = Math.sin(cameraState.phi);
       camera.position.set(
         lookX + cameraState.radius * sinPhi * Math.cos(cameraState.theta),
-        cameraState.radius * Math.cos(cameraState.phi) + 6,
+        cameraState.radius * Math.cos(cameraState.phi) + 6 * viewScale(p),
         cameraState.radius * sinPhi * Math.sin(cameraState.theta)
       );
-      camera.lookAt(lookX, Math.max(getParameters().maxHeight * 0.35, 4), 0);
+      camera.lookAt(lookX, lookY, 0);
     }
 
     function resetCameraView() {
-      Object.assign(cameraState, defaultCamera);
+      const p = getParameters();
+      cameraState.theta = defaultCamera.theta;
+      cameraState.phi = defaultCamera.phi;
+      cameraState.radius = Math.max(defaultCamera.radius, p.range * 0.62, p.maxHeight * 1.6);
       setCameraFromState();
     }
 
@@ -343,12 +428,16 @@
     }
 
     function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0f172a);
       scene.fog = new THREE.Fog(0x0f172a, 80, 180);
 
-      const w = Math.max(container.clientWidth, 320);
-      const h = Math.max(container.clientHeight, 280);
+      const w = Math.max(container.clientWidth, 1);
+      const h = Math.max(container.clientHeight, 1);
       camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 500);
       renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -374,9 +463,9 @@
       groundMesh.receiveShadow = true;
       scene.add(groundMesh);
 
-      const grid = new THREE.GridHelper(120, 24, 0x475569, 0x334155);
-      grid.position.set(40, 0.02, 0);
-      scene.add(grid);
+      gridMesh = new THREE.GridHelper(120, 24, 0x475569, 0x334155);
+      gridMesh.position.set(40, 0.02, 0);
+      scene.add(gridMesh);
 
       // Launch platform
       launcherMesh = new THREE.Mesh(
@@ -427,6 +516,8 @@
 
       attachCameraControls();
       resetCameraView();
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+      return true;
     }
 
     function attachCameraControls() {
@@ -453,7 +544,8 @@
 
       dom.addEventListener('wheel', (e) => {
         e.preventDefault();
-        cameraState.radius = THREE.MathUtils.clamp(cameraState.radius + e.deltaY * 0.04, 20, 120);
+        const radiusMax = Math.max(120, getParameters().range * 0.45, getParameters().maxHeight * 1.4);
+        cameraState.radius = THREE.MathUtils.clamp(cameraState.radius + e.deltaY * 0.04, 20, radiusMax);
         setCameraFromState();
       }, { passive: false });
 
@@ -490,10 +582,11 @@
             e.touches[0].clientY - e.touches[1].clientY
           );
           if (pinchDistance !== null) {
+            const radiusMax = Math.max(120, getParameters().range * 0.45, getParameters().maxHeight * 1.4);
             cameraState.radius = THREE.MathUtils.clamp(
               cameraState.radius - (dist - pinchDistance) * 0.05,
               20,
-              120
+              radiusMax
             );
             setCameraFromState();
           }
@@ -514,7 +607,7 @@
         const time = (i / n) * p.timeFlight;
         const pos = worldPositionAtTime(p, time);
         arr[i * 3] = pos.x;
-        arr[i * 3 + 1] = Math.max(pos.y, 0);
+        arr[i * 3 + 1] = Math.max(pos.y, 0) + 0.85 * viewScale(p);
         arr[i * 3 + 2] = 0;
       }
       pathLine.geometry.attributes.position.needsUpdate = true;
@@ -543,18 +636,16 @@
       const vel = velocityAtTime(p, activeTime);
       const y = Math.max(pos.y, 0);
 
+      const vis = viewScale(p);
       launcherMesh.position.set(0, Math.max(p.h * 0.5, 0.2), 0);
-      launcherMesh.scale.set(1, Math.max(p.h / 0.4, 0.5), 1);
+      launcherMesh.scale.set(vis, Math.max(p.h / 0.4, 0.5), vis);
 
-      ballMesh.position.set(pos.x, y + 0.85, 0);
-      // Spin the solid ball while flying
-      if (animating || activeTime > 0) {
-        ballMesh.rotation.z -= 0.12;
-        ballMesh.rotation.x += 0.04;
-      }
+      ballMesh.scale.setScalar(vis);
+      ballMesh.position.set(pos.x, y + 0.85 * vis, 0);
+      adaptWorld(p);
 
-      const origin = new THREE.Vector3(pos.x, y + 0.85, 0);
-      const vScale = 0.35;
+      const origin = new THREE.Vector3(pos.x, y + 0.85 * vis, 0);
+      const vScale = 0.35 * vis;
       updateArrow(vxArrow, origin, new THREE.Vector3(1, 0, 0), Math.abs(vel.vx) * vScale);
       updateArrow(
         vyArrow,
@@ -564,9 +655,9 @@
       );
       updateArrow(
         gArrow,
-        new THREE.Vector3(pos.x, y + 0.85, 0),
+        new THREE.Vector3(pos.x, y + 0.85 * vis, 0),
         new THREE.Vector3(0, -1, 0),
-        Math.min(p.g * 0.35, 6)
+        Math.min(p.g * 0.35 * vis, 6 * vis)
       );
 
       rebuildPath(p);
@@ -576,17 +667,24 @@
     function resizeGraphCanvas(canvas) {
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
-      const cssW = Math.max(rect.width, 240);
-      const cssH = Math.max(rect.height, 140);
-      canvas.width = Math.round(cssW * ratio);
-      canvas.height = Math.round(cssH * ratio);
+      const cssW = Math.max(1, Math.round(rect.width));
+      const cssH = Math.max(1, Math.round(rect.height));
+      if (cssW <= 0 || cssH <= 0) return null;
+      const targetW = Math.round(cssW * ratio);
+      const targetH = Math.round(cssH * ratio);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
       const ctx = canvas.getContext('2d');
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       return { width: cssW, height: cssH, ctx };
     }
 
     function drawTimeGraph(canvas, p, series, color, yMax, yLabel) {
-      const { width, height, ctx } = resizeGraphCanvas(canvas);
+      const fitted = resizeGraphCanvas(canvas);
+      if (!fitted) return;
+      const { width, height, ctx } = fitted;
       ctx.clearRect(0, 0, width, height);
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(0, 0, width, height);
@@ -657,14 +755,27 @@
       drawTimeGraph(ytCanvas, p, 'y', '#9333ea', p.maxHeight, 'y (m)');
     }
 
+    function stopFlight(clearTrail) {
+      animating = false;
+      paused = false;
+      t = 0;
+      lastTs = null;
+      lastFrame = 0;
+      if (clearTrail) {
+        trailPositions = [];
+        if (trailLine) updateTrail();
+      }
+      const pauseEl = document.getElementById('pauseBtn');
+      if (pauseEl) pauseEl.textContent = tr('pause');
+    }
+
     function animate(ts) {
-      requestAnimationFrame(animate);
-      if (animating) {
-        if (!lastFrame) lastFrame = ts;
-        const delta = Math.min((ts - lastFrame) / 1000, 0.05);
-        lastFrame = ts;
-        // Slightly sped-up for classroom pacing
-        t += delta * 1.15;
+      rafId = requestAnimationFrame(animate);
+      if (lastTs === null) { lastTs = ts; return; }
+      const delta = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (animating && !paused) {
+        t += delta;
         const p = getParameters();
         if (t >= p.timeFlight) {
           if (document.getElementById('loopToggle').checked) {
@@ -676,8 +787,12 @@
           }
         }
         const pos = worldPositionAtTime(p, t);
-        trailPositions.push({ x: pos.x, y: Math.max(pos.y, 0) + 0.85, z: 0 });
+        trailPositions.push({ x: pos.x, y: Math.max(pos.y, 0) + 0.85 * viewScale(p), z: 0 });
         if (trailPositions.length > 120) trailPositions.shift();
+        if (ballMesh) {
+          ballMesh.rotation.z -= delta * 7.2;
+          ballMesh.rotation.x += delta * 2.4;
+        }
         updateTrail();
         updateOutputs();
       }
@@ -686,11 +801,13 @@
 
     document.getElementById('launchBtn').addEventListener('click', () => {
       t = 0;
+      lastTs = null;
       lastFrame = 0;
       trailPositions = [];
+      if (trailLine) updateTrail();
       animating = true;
       paused = false;
-      document.getElementById('pauseBtn').textContent = translations[currentLang].pause;
+      document.getElementById('pauseBtn').textContent = tr('pause');
       updateOutputs();
     });
 
@@ -698,17 +815,16 @@
       if (!animating && !paused) return;
       paused = !paused;
       if (paused) animating = false;
-      else animating = true;
-      document.getElementById('pauseBtn').textContent = paused
-        ? translations[currentLang].resume
-        : translations[currentLang].pause;
+      else {
+        animating = true;
+        lastTs = null;
+        lastFrame = 0;
+      }
+      document.getElementById('pauseBtn').textContent = paused ? tr('resume') : tr('pause');
     });
 
     document.getElementById('resetBtn').addEventListener('click', () => {
-      animating = false;
-      t = 0;
-      lastFrame = 0;
-      trailPositions = [];
+      stopFlight(true);
       controls.speed.value = 25;
       controls.angle.value = 40;
       controls.height.value = 2;
@@ -723,9 +839,7 @@
       controls.angle.value = 45;
       controls.height.value = 0;
       controls.gravity.value = 9.81;
-      animating = false;
-      t = 0;
-      trailPositions = [];
+      stopFlight(true);
       updateOutputs();
     });
 
@@ -734,47 +848,44 @@
       controls.angle.value = 70;
       controls.height.value = 5;
       controls.gravity.value = 9.81;
-      animating = false;
-      t = 0;
-      trailPositions = [];
+      stopFlight(true);
       updateOutputs();
     });
 
     Object.values(controls).forEach((input) => {
       input.addEventListener('input', () => {
-        animating = false;
-        t = 0;
-        lastFrame = 0;
-        trailPositions = [];
+        stopFlight(true);
         updateOutputs();
       });
     });
 
-    function updateLanguage(lang) {
-      currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
+    function updateLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
       document.querySelectorAll('[data-i18n]').forEach((el) => {
-        const key = el.getAttribute('data-i18n');
-        const text = translations[lang] && translations[lang][key];
-        if (text) el.textContent = text;
+        const val = tr(el.getAttribute('data-i18n'));
+        if (el.hasAttribute('data-i18n-html')) el.innerHTML = val;
+        else el.textContent = val;
       });
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('.lang-btn').forEach((btn) => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('text-slate-600', !active);
       });
       const pauseEl = document.getElementById('pauseBtn');
-      if (pauseEl) pauseEl.textContent = paused ? translations[lang].resume : translations[lang].pause;
+      if (pauseEl) pauseEl.textContent = paused ? tr('resume') : tr('pause');
     }
 
     function onResize() {
       if (!renderer || !camera) return;
-      const w = Math.max(container.clientWidth, 320);
-      const h = Math.max(container.clientHeight, 280);
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h);
       updateOutputs();
     }
@@ -782,9 +893,9 @@
     window.addEventListener('resize', onResize);
 
     initThree();
-    updateLanguage(currentLang);
+    updateLanguage(currentLang, false);
     updateOutputs();
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
   </script>
 
   <script src="practice_questions.js"></script>

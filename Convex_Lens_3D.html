@@ -124,7 +124,7 @@
         <header class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
             <h1 class="text-3xl font-bold text-slate-800 mb-2" data-i18n="page.title">Convex Lens Image Formation</h1>
             <p class="text-slate-600 max-w-3xl leading-relaxed" data-i18n="page.description">
-                Explore how a convex lens forms images. Adjust the object distance and focal length to see how real and virtual images are created. Observe the three principal rays in 3D space.
+                Explore how a convex lens forms images. Adjust the object distance and focal length to see how real and virtual images are created. Observe the two principal rays in 3D space.
             </p>
         </header>
 
@@ -201,7 +201,7 @@
                         $$ m = -\frac{v}{u} $$
                     </div>
                     <p class="text-xs text-slate-400 text-center mt-4" data-i18n="physics.note">
-                        Sign Convention: Real is positive (Cartesian).
+                        Sign Convention: Real is positive.
                     </p>
                 </div>
 
@@ -251,7 +251,7 @@
                     <!-- Loading State -->
                     <div id="gemini-loading" class="hidden mt-6 flex items-center justify-center p-4 bg-violet-50 rounded-xl">
                         <div class="spinner mr-3"></div>
-                        <span class="text-violet-700 font-medium text-sm">Generating explanation...</span>
+                        <span class="text-violet-700 font-medium text-sm" data-i18n="ai.loading">Generating explanation...</span>
                     </div>
 
                     <!-- Result Area -->
@@ -314,6 +314,10 @@
         const container = document.getElementById('three-container');
 
         function initThree() {
+            if (typeof THREE === 'undefined') {
+                if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+                return false;
+            }
             // Generate dashed texture
             dashedTexture = createDashedTexture();
             // Scene
@@ -327,6 +331,7 @@
 
             // Renderer
             renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             renderer.setSize(container.offsetWidth, container.offsetHeight);
             renderer.shadowMap.enabled = true;
             container.appendChild(renderer.domElement);
@@ -365,8 +370,6 @@
                 clearcoatRoughness: 0
             });
             lensMesh = new THREE.Mesh(lensGeom, lensMat);
-            lensMesh.rotation.z = Math.PI / 2;
-            lensMesh.scale.set(1, 0.15, 1);
             scene.add(lensMesh);
             
             // Add lens rim for visibility
@@ -389,13 +392,6 @@
             raysGroup = new THREE.Group();
             scene.add(raysGroup);
 
-            // Helper Geometries for Rays
-            arrowHeadGeom = new THREE.ConeGeometry(0.3, 0.6, 8);
-            arrowHeadGeom.rotateX(Math.PI / 2); // Point along Z initially, needed for lookAt/Quat? No, Cone points Y. Rotate to Z? 
-            // Default cone points up (Y). 
-            // We want it to point along the line.
-            // We'll handle rotation in placement.
-
             // Focal Points & Markers
             fPointsGroup = new THREE.Group();
             scene.add(fPointsGroup);
@@ -414,7 +410,10 @@
             plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0); // Z=0 plane
 
             updateSimulation();
-            animate();
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+            lastTs = null;
+            rafId = requestAnimationFrame(animate);
+            return true;
         }
 
         function createArrow(color) {
@@ -520,13 +519,13 @@
             }
 
             // Update UI Data
-            document.getElementById('data-v').textContent = (Math.abs(v) > 500) ? "Infinity" : `${v.toFixed(2)} cm`;
-            document.getElementById('data-m').textContent = (Math.abs(m) > 500) ? "Infinity" : `${Math.abs(m).toFixed(2)}`;
+            document.getElementById('data-v').textContent = (Math.abs(v) > 500) ? t('data.infinity') : `${v.toFixed(2)} cm`;
+            document.getElementById('data-m').textContent = (Math.abs(m) > 500) ? t('data.infinity') : `${m.toFixed(2)}`;
             
             let typeText = "";
-            if (Math.abs(v) > 500) typeText = "At Infinity";
-            else if (isVirtual) typeText = "Virtual, Erect";
-            else typeText = "Real, Inverted";
+            if (Math.abs(v) > 500) typeText = t('data.atInfinity');
+            else if (isVirtual) typeText = t('data.virtual');
+            else typeText = t('data.real');
             
             const typeEl = document.getElementById('data-type');
             typeEl.textContent = typeText;
@@ -595,10 +594,36 @@
             // Hitbox needs to scale inversely in X/Z to remain clickable? No, just scale uniform Y.
         }
 
+        function disposeMaterial(mat) {
+            if (!mat) return;
+            const list = Array.isArray(mat) ? mat : [mat];
+            list.forEach((m) => {
+                if (!m) return;
+                if (m.map && typeof m.map.dispose === 'function') m.map.dispose();
+                if (typeof m.dispose === 'function') m.dispose();
+            });
+        }
+
+        function disposeObject(obj) {
+            obj.traverse((child) => {
+                const isArrowPart = child.parent && child.parent.isArrowHelper;
+                if (child.geometry && !isArrowPart) child.geometry.dispose();
+                if (child.material) disposeMaterial(child.material);
+            });
+        }
+
+        function clearGroup(group) {
+            if (!group) return;
+            while (group.children.length > 0) {
+                const child = group.children[0];
+                group.remove(child);
+                disposeObject(child);
+            }
+        }
+
         function updateFocalPoints(f) {
-            // Clear existing
-            while(fPointsGroup.children.length > 0) fPointsGroup.remove(fPointsGroup.children[0]);
-            while(labelsGroup.children.length > 0) labelsGroup.remove(labelsGroup.children[0]);
+            clearGroup(fPointsGroup);
+            clearGroup(labelsGroup);
 
             const fMat = new THREE.MeshBasicMaterial({ color: 0x475569 });
             const fGeom = new THREE.SphereGeometry(0.3, 16, 16);
@@ -622,7 +647,7 @@
         }
 
         function updateDimensionLines(u, v) {
-            while(dimensionsGroup.children.length > 0) dimensionsGroup.remove(dimensionsGroup.children[0]);
+            clearGroup(dimensionsGroup);
 
             const lineMat = new THREE.LineBasicMaterial({ color: 0x64748b });
             const arrowColor = 0x64748b;
@@ -654,7 +679,7 @@
             }
 
             // Object Distance (0 to -u)
-            drawDim(0, -u, `u = ${u}cm`, -5);
+            drawDim(0, -u, `u = ${Number(u).toFixed(1)}cm`, -5);
 
             // Image Distance (0 to v)
             if (Math.abs(v) < 200) {
@@ -663,7 +688,7 @@
         }
 
         function drawRays(u, h, f, v, h_prime) {
-            while(raysGroup.children.length > 0) raysGroup.remove(raysGroup.children[0]);
+            clearGroup(raysGroup);
 
             const rayColor = 0xf59e0b; // Amber-500
             const rayMat = new THREE.LineBasicMaterial({ color: rayColor, linewidth: 2 });
@@ -695,47 +720,56 @@
                 }
             }
 
-            // Ray 1: Parallel -> Lens -> F -> Image
+            // Ray 1: Parallel -> Lens -> F
             addSegment(objTop, lensHit1, rayMat);
-            // From lens through F(right)
             const fRight = new THREE.Vector3(f, 0, 0);
             const dir1 = new THREE.Vector3().subVectors(fRight, lensHit1).normalize();
-            
-            if (v > 0) { // Real
+            const atFocus = Math.abs(u - f) < 0.1;
+
+            if (atFocus) {
+                // u = f: emerging rays are parallel (slope -h/f)
+                const far1 = lensHit1.clone().add(dir1.clone().multiplyScalar(50));
+                addSegment(lensHit1, far1, rayMat);
+            } else if (v > 0) { // Real
                 addSegment(lensHit1, imgTop, rayMat);
-                // Extend slightly past image
-                const ext = imgTop.clone().add(dir1.multiplyScalar(10));
+                const ext = imgTop.clone().add(dir1.clone().multiplyScalar(10));
                 addSegment(imgTop, ext, rayMat, false);
             } else { // Virtual
-                // Ray diverges to right
-                const farPoint = lensHit1.clone().add(dir1.multiplyScalar(50));
+                const farPoint = lensHit1.clone().add(dir1.clone().multiplyScalar(50));
                 addSegment(lensHit1, farPoint, rayMat);
-                // Trace back
                 addSegment(lensHit1, imgTop, dashMat, false);
             }
 
-            // Ray 2: Center (Undeviated)
+            // Ray 2: Center (undeviated)
             const dir2 = new THREE.Vector3().subVectors(lensCenter, objTop).normalize();
-            if (v > 0) {
-                addSegment(objTop, imgTop, rayMat); // Just draw full line
-                const ext = imgTop.clone().add(dir2.multiplyScalar(10));
+            if (atFocus) {
+                const far2 = objTop.clone().add(dir2.clone().multiplyScalar(70));
+                addSegment(objTop, far2, rayMat);
+            } else if (v > 0) {
+                addSegment(objTop, imgTop, rayMat);
+                const ext = imgTop.clone().add(dir2.clone().multiplyScalar(10));
                 addSegment(imgTop, ext, rayMat, false);
             } else {
-                const farPoint = objTop.clone().add(dir2.multiplyScalar(60));
+                const farPoint = objTop.clone().add(dir2.clone().multiplyScalar(60));
                 addSegment(objTop, farPoint, rayMat);
-                // Trace back not needed as it overlaps
+                addSegment(objTop, imgTop, dashMat, false);
             }
         }
 
         let convexAnimT = 0;
-        function animate() {
-            requestAnimationFrame(animate);
-            convexAnimT += 0.016;
+        let lastTs = null;
+        let rafId = null;
+        function animate(ts) {
+            rafId = requestAnimationFrame(animate);
+            if (lastTs === null) { lastTs = ts; return; }
+            const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+            lastTs = ts;
+            convexAnimT += dt;
             if (raysGroup) {
                 raysGroup.children.forEach((child, i) => {
                     if (child.material && 'opacity' in child.material) {
-                        const base = child.material.transparent ? 0.55 : 0.85;
-                        child.material.transparent = true;
+                        const dashed = child.material.type === 'LineDashedMaterial';
+                        const base = dashed ? 0.55 : 0.85;
                         child.material.opacity = base + 0.18 * Math.sin(convexAnimT * 2.8 + i * 0.35);
                     }
                 });
@@ -786,7 +820,7 @@
 
                 raycaster.setFromCamera(mouse, camera);
                 const intersect = new THREE.Vector3();
-                raycaster.ray.intersectPlane(plane, intersect);
+                if (!raycaster.ray.intersectPlane(plane, intersect)) return;
 
                 // Object is on negative X axis. 
                 // intersect.x is the position. We want u = -intersect.x
@@ -880,7 +914,19 @@
             radius += e.deltaY * 0.05;
             radius = Math.max(10, Math.min(100, radius));
             updateCameraFromSpherical();
-        });
+        }, { passive: false });
+
+        function onResize() {
+            if (!camera || !renderer || !container) return;
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            if (w <= 0 || h <= 0) return;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h);
+        }
+        window.addEventListener('resize', onResize);
 
         // Touch: rotate + pinch zoom (+ object drag with one finger on arrow)
         let lastTouchDist = null, lastTouchX = null, lastTouchY = null;
@@ -951,16 +997,30 @@
             container.classList.remove('dragging');
         });
 
-        // Initialize
-        initThree();
-
         // --- Gemini API & Feedback ---
         // (Keeping existing logic for brevity, assuming it works)
         async function callGeminiAPI(userQuery) {
              const apiKey = ""; 
              // ... (Same as before)
              // Mock for now
-             return new Promise(resolve => setTimeout(() => resolve("<b>AI Explanation:</b><br>The object is at " + state.u + "cm. The image is real and inverted."), 1000));
+             const u = state.u, f = state.f;
+             let v, m, kind;
+             if (Math.abs(u - f) < 0.1) {
+                 v = Infinity; m = Infinity; kind = t('data.atInfinity');
+             } else {
+                 v = (u * f) / (u - f);
+                 m = -v / u;
+                 kind = v < 0 ? t('data.virtual') : t('data.real');
+             }
+             const vText = Number.isFinite(v) ? v.toFixed(2) : t('data.infinity');
+             const mText = Number.isFinite(m) ? m.toFixed(2) : t('data.infinity');
+             const html = '<b>' + t('ai.title') + ':</b><br>' + t('ai.explain')
+                 .replace('{u}', u.toFixed(1))
+                 .replace('{f}', f.toFixed(1))
+                 .replace('{v}', vText)
+                 .replace('{m}', mText)
+                 .replace('{kind}', kind);
+             return new Promise(resolve => setTimeout(() => resolve(html), 1000));
         }
         
         document.getElementById('explain-button').addEventListener('click', async () => {
@@ -976,14 +1036,14 @@
 
         function openFeedbackForm(e) { e.preventDefault(); document.getElementById('feedbackModal').classList.remove('hidden'); }
         function closeFeedbackForm() { document.getElementById('feedbackModal').classList.add('hidden'); }
-        function submitFeedback(e) { e.preventDefault(); alert("Sent!"); closeFeedbackForm(); }
+        function submitFeedback(e) { e.preventDefault(); alert(t('feedback.sent')); closeFeedbackForm(); }
 
         // --- Language System ---
         const translations = {
             en: {
                 'nav.back': 'Back to Home',
                 'page.title': 'Convex Lens Image Formation',
-                'page.description': 'Explore how a convex lens forms images. Adjust the object distance and focal length to see how real and virtual images are created. Observe the three principal rays in 3D space.',
+                'page.description': 'Explore how a convex lens forms images. Adjust the object distance and focal length to see how real and virtual images are created. Observe the two principal rays in 3D space.',
                 'controls.title': 'Variables',
                 'controls.reset': 'Reset',
                 'controls.u': 'Object Distance ($u$)',
@@ -994,7 +1054,14 @@
                 'data.m': 'Magnification ($m$)',
                 'data.type': 'Type',
                 'physics.title': 'Lens Formula',
-                'physics.note': 'Sign Convention: Real is positive (Cartesian).',
+                'physics.note': 'Sign Convention: Real is positive.',
+                'data.infinity': 'Infinity',
+                'data.atInfinity': 'At Infinity',
+                'data.virtual': 'Virtual, Erect',
+                'data.real': 'Real, Inverted',
+                'ai.loading': 'Generating explanation...',
+                'ai.explain': 'The object is at {u} cm with f = {f} cm. Image distance v = {v} cm, magnification m = {m}. The image is {kind}.',
+                'feedback.sent': 'Sent!',
                 'legend.object': 'Object',
                 'legend.image': 'Image',
                 'legend.rays': 'Light Rays',
@@ -1012,7 +1079,7 @@
             zh: {
                 'nav.back': '返回首頁',
                 'page.title': '凸透鏡成像模擬',
-                'page.description': '探索凸透鏡如何形成影像。調整物距和焦距，觀察實像與虛像的產生。在 3D 空間中觀察三條主要光線。',
+                'page.description': '探索凸透鏡如何形成影像。調整物距和焦距，觀察實像與虛像的產生。在 3D 空間中觀察兩條主要光線。',
                 'controls.title': '變數控制',
                 'controls.reset': '重設',
                 'controls.u': '物距 ($u$)',
@@ -1023,7 +1090,14 @@
                 'data.m': '放大倍率 ($m$)',
                 'data.type': '性質',
                 'physics.title': '透鏡公式',
-                'physics.note': '符號約定：實像為正（笛卡爾坐標）。',
+                'physics.note': '符號約定：實像為正。',
+                'data.infinity': '無限遠',
+                'data.atInfinity': '在無限遠',
+                'data.virtual': '虛像、正立',
+                'data.real': '實像、倒立',
+                'ai.loading': '正在產生解釋…',
+                'ai.explain': '物體位於 {u} cm，焦距 f = {f} cm。像距 v = {v} cm，放大率 m = {m}。影像為{kind}。',
+                'feedback.sent': '已送出！',
                 'legend.object': '物體',
                 'legend.image': '影像',
                 'legend.rays': '光線',
@@ -1041,7 +1115,7 @@
             cn: {
                 'nav.back': '返回首页',
                 'page.title': '凸透镜成像模拟',
-                'page.description': '探索凸透镜如何形成影像。调整物距和焦距，观察实像与虚像的产生。在 3D 空间中观察三条主要光线。',
+                'page.description': '探索凸透镜如何形成影像。调整物距和焦距，观察实像与虚像的产生。在 3D 空间中观察两条主要光线。',
                 'controls.title': '变数控制',
                 'controls.reset': '重设',
                 'controls.u': '物距 ($u$)',
@@ -1052,7 +1126,14 @@
                 'data.m': '放大倍率 ($m$)',
                 'data.type': '性质',
                 'physics.title': '透镜公式',
-                'physics.note': '符号约定：实像为正（笛卡尔坐标）。',
+                'physics.note': '符号约定：实像为正。',
+                'data.infinity': '无限远',
+                'data.atInfinity': '在无限远',
+                'data.virtual': '虚像、正立',
+                'data.real': '实像、倒立',
+                'ai.loading': '正在生成解释…',
+                'ai.explain': '物体位于 {u} cm，焦距 f = {f} cm。像距 v = {v} cm，放大率 m = {m}。影像为{kind}。',
+                'feedback.sent': '已发送！',
                 'legend.object': '物体',
                 'legend.image': '影像',
                 'legend.rays': '光线',
@@ -1069,25 +1150,53 @@
             }
         };
 
-        function setLanguage(lang) {
-            (window.PhysicsI18n ? PhysicsI18n.set(lang) : localStorage.setItem('preferred_language', lang));
-            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-cn' || lang === 'cn' ? 'zh-CN' : lang === 'zh-hk' || lang === 'zh' ? 'zh-HK' : 'en');
-            
+        if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
+        let currentLang = window.PhysicsI18n ? PhysicsI18n.get() : 'en';
+
+        function t(key) {
+            const bundle = window.PhysicsI18n
+                ? PhysicsI18n.resolve(translations, currentLang)
+                : (translations[currentLang] || translations.en || {});
+            if (bundle && bundle[key] !== undefined) return bundle[key];
+            return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+        }
+
+        function setLanguage(lang, persist = true) {
+            currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+            if (persist) {
+                if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+                else localStorage.setItem('preferred_language', currentLang);
+            }
+            document.documentElement.lang = window.PhysicsI18n
+                ? PhysicsI18n.htmlLang(currentLang)
+                : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
+
             document.querySelectorAll('[data-i18n]').forEach(el => {
                 const key = el.getAttribute('data-i18n');
-                if (translations[lang] && translations[lang][key]) {
-                    el.textContent = translations[lang][key];
-                }
+                const val = t(key);
+                if (val == null) return;
+                if (el.hasAttribute('data-i18n-html')) el.innerHTML = val;
+                else el.textContent = val;
             });
 
-            // Re-render MathJax
+            document.querySelectorAll('.lang-btn').forEach((btn) => {
+                const active = window.PhysicsI18n
+                    ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang)
+                    : btn.dataset.lang === currentLang;
+                btn.classList.toggle('bg-blue-600', active);
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('bg-white', active);
+                btn.classList.toggle('shadow-sm', active);
+            });
+
+            if (scene) updateSimulation();
             if (window.MathJax && window.MathJax.typesetPromise) {
                 window.MathJax.typesetPromise();
             }
         }
 
-        const savedLang = localStorage.getItem('preferred_language') || 'en';
-        setLanguage(savedLang);
+        initThree();
+        setLanguage(currentLang, false);
 
     </script>
 
