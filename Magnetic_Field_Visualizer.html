@@ -56,7 +56,7 @@
     <main class="max-w-7xl mx-auto px-4 py-8 space-y-6 w-full">
         <header class="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200">
             <h1 class="text-3xl md:text-4xl font-bold text-slate-800 mb-2" data-i18n="page.title">3D Magnetic Field Visualizer</h1>
-            <p class="text-slate-600 max-w-3xl leading-relaxed" data-i18n="page.description">Explore 3D field lines around bar and horseshoe magnets. Drag magnets to move them; compass needles (green) align with the local <span class="text-amber-600 font-semibold">B</span> field.</p>
+            <p class="text-slate-600 max-w-3xl leading-relaxed" data-i18n="page.description">Explore 3D field lines around bar and horseshoe magnets. Drag magnets to move them; compass needles (red N / blue S) align with the local <span class="text-amber-600 font-semibold">B</span> field.</p>
         </header>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sim-shell">
@@ -133,7 +133,7 @@
                         <li class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-red-600"></span><span data-i18n="legend.north">North Pole (N)</span></li>
                         <li class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-blue-600"></span><span data-i18n="legend.south">South Pole (S)</span></li>
                         <li class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-amber-600"></span><span class="text-amber-700" data-i18n="legend.field">Magnetic Field B (N → S)</span></li>
-                        <li class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-green-600"></span><span class="text-green-700" data-i18n="legend.compass">Compass Needles</span></li>
+                        <li class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-red-600"></span><span class="w-3 h-3 rounded-full bg-blue-600"></span><span data-i18n="legend.compass">Compass Needles (red N / blue S)</span></li>
                     </ul>
                 </div>
             </div>
@@ -151,8 +151,8 @@
                         <span class="bg-white/80 backdrop-blur-md border border-white/20 rounded-full px-3 py-1 text-xs font-semibold text-amber-700 flex items-center gap-1.5">
                             <span class="w-2 h-2 rounded-full bg-amber-600"></span>B
                         </span>
-                        <span class="bg-white/80 backdrop-blur-md border border-white/20 rounded-full px-3 py-1 text-xs font-semibold text-green-700 flex items-center gap-1.5">
-                            <span class="w-2 h-2 rounded-full bg-green-600"></span><span data-i18n="legend.compassShort">Compass</span>
+                        <span class="bg-white/80 backdrop-blur-md border border-white/20 rounded-full px-3 py-1 text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-red-600"></span><span class="w-2 h-2 rounded-full bg-blue-600"></span><span data-i18n="legend.compassShort">Compass</span>
                         </span>
                     </div>
                     <div class="absolute bottom-4 right-4 z-10 bg-gray-900/80 backdrop-blur text-white px-4 py-2.5 rounded-full text-xs pointer-events-none" data-i18n="canvas.hint">Drag magnet • Drag empty space to rotate • Scroll to zoom</div>
@@ -172,7 +172,7 @@
             </section>
             <section class="bg-slate-900 p-6 rounded-2xl shadow-xl text-white">
                 <h2 class="text-sm font-bold text-slate-400 uppercase mb-2" data-i18n="formula.title">Dipole Model</h2>
-                <p class="text-lg font-serif italic mb-2">$\vec{B} \propto \dfrac{\vec{m}}{r^3}$ (far field)</p>
+                <p class="text-lg font-serif italic mb-2">$\vec{B} \propto \dfrac{\vec{m}}{r^3}$ <span data-i18n="formula.far">(far field)</span></p>
                 <p class="text-xs text-slate-400 leading-relaxed" data-i18n="formula.desc">Each magnet is modelled as N and S monopoles. The net field is their superposition. Lines never cross; density indicates |B|.</p>
             </section>
         </div>
@@ -210,14 +210,7 @@ let compassNeedles = [];
 let fieldArrows = [];
 
 const container = document.getElementById('three-container');
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-const hitPoint = new THREE.Vector3();
-const _v = new THREE.Vector3();
-const _v2 = new THREE.Vector3();
-const _q = new THREE.Quaternion();
-const X_AXIS = new THREE.Vector3(1, 0, 0);
+let raycaster, pointer, dragPlane, hitPoint, _v, _v2, _q, X_AXIS;
 
 let isCameraDrag = false, isDraggingObject = false;
 let startCamX = 0, startCamY = 0;
@@ -226,6 +219,10 @@ const CAM_DEFAULT = { theta: 0.55, phi: 1.05, radius: 16 };
 let dragTarget = null, dragOffset = new THREE.Vector3();
 let lastTouchDist = null, lastTouchX = null, lastTouchY = null;
 let flowT = 0;
+let lastTs = null;
+let rafId = null;
+let sharedParticleGeo = null;
+let sharedParticleMat = null;
 
 function t(key) {
     return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[key] : translations[currentLang]?.[key]) ?? translations.en?.[key] ?? key;
@@ -248,19 +245,37 @@ function makeSprite(text, color, size) {
     return spr;
 }
 
+function disposeMaterial(mat, disposed) {
+    if (!mat || disposed.has(mat)) return;
+    disposed.add(mat);
+    if (mat.map && typeof mat.map.dispose === 'function') mat.map.dispose();
+    if (typeof mat.dispose === 'function') mat.dispose();
+}
+
+function disposeObject(obj, disposed) {
+    obj.traverse((child) => {
+        // Three.js r128 ArrowHelper shares static _lineGeometry / _coneGeometry
+        const isArrowPart = child.parent && child.parent.isArrowHelper;
+        if (child.geometry && !isArrowPart && child.geometry !== sharedParticleGeo) {
+            child.geometry.dispose();
+        }
+        if (child.material) {
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            mats.forEach((m) => {
+                if (m === sharedParticleMat) return;
+                disposeMaterial(m, disposed);
+            });
+        }
+    });
+}
+
 function clearGroup(group) {
+    if (!group) return;
     const disposed = new Set();
     while (group.children.length) {
         const child = group.children[0];
         group.remove(child);
-        if (child.geometry) child.geometry.dispose();
-        const mats = child.material ? (Array.isArray(child.material) ? child.material : [child.material]) : [];
-        mats.forEach(m => {
-            if (!m || disposed.has(m)) return;
-            disposed.add(m);
-            if (m.map) m.map.dispose();
-            m.dispose();
-        });
+        disposeObject(child, disposed);
     }
 }
 
@@ -374,7 +389,11 @@ function nearAnyPole(x, y, z, dist) {
         if (_v.set(x - p.n.x, y - p.n.y, z - p.n.z).lengthSq() < d2) return true;
         if (_v.set(x - p.s.x, y - p.s.y, z - p.s.z).lengthSq() < d2) return true;
         const hx = x - horseshoe.position.x, hy = y - horseshoe.position.y, hz = z - horseshoe.position.z;
-        if (Math.abs(hx) <= 1.85 && Math.abs(hy) <= 0.55 && Math.abs(hz) <= 1.75) return true;
+        // Restrict the mask to the two arms and the yoke so the air gap stays visible.
+        const inYoke = Math.abs(hx) <= 1.7 && Math.abs(hy) <= 0.45 && hz >= -1.9 && hz <= -1.05;
+        const inNArm = hx >= -1.7 && hx <= -0.85 && Math.abs(hy) <= 0.45 && hz >= -1.4 && hz <= 1.7;
+        const inSArm = hx >= 0.85 && hx <= 1.7 && Math.abs(hy) <= 0.45 && hz >= -1.4 && hz <= 1.7;
+        if (inYoke || inNArm || inSArm) return true;
     }
     return false;
 }
@@ -388,7 +407,8 @@ function getNorthPoles() {
     }
     if (horseshoe) {
         const p = horseshoePoles();
-        poles.push({ n: p.n, axis: p.n.clone().sub(p.s).normalize() });
+        // Seed around the full N-pole tip, including +X into the uniform air gap.
+        poles.push({ n: p.n, axis: new THREE.Vector3(0, 0, 1), horseshoe: true });
     }
     return poles;
 }
@@ -431,7 +451,9 @@ function rebuildFieldLines() {
     const poles = getNorthPoles();
     const mat = new THREE.LineBasicMaterial({ color: PHYSICS_COLORS.bField, transparent: true, opacity: 0.78 });
     for (const pole of poles) {
-        const dirs = hemisphereDirs(state.density, pole.axis);
+        const dirs = pole.horseshoe
+            ? hemisphereDirs(state.density, pole.axis).concat(hemisphereDirs(Math.max(4, Math.round(state.density * 0.6)), new THREE.Vector3(1, 0, 0)))
+            : hemisphereDirs(state.density, pole.axis);
         for (const d of dirs) {
             const sx = pole.n.x + d.x * 0.42;
             const sy = pole.n.y + d.y * 0.42;
@@ -451,8 +473,10 @@ function rebuildParticles() {
     clearGroup(particlesGroup);
     flowParticles = [];
     if (!state.showFlow) return;
-    const geo = new THREE.SphereGeometry(0.09, 8, 8);
-    const mat = new THREE.MeshBasicMaterial({ color: PHYSICS_COLORS.bField });
+    if (!sharedParticleGeo) sharedParticleGeo = new THREE.SphereGeometry(0.09, 8, 8);
+    if (!sharedParticleMat) sharedParticleMat = new THREE.MeshBasicMaterial({ color: PHYSICS_COLORS.bField });
+    const geo = sharedParticleGeo;
+    const mat = sharedParticleMat;
     const perLine = 2;
     for (let i = 0; i < fieldPolylines.length; i++) {
         for (let k = 0; k < perLine; k++) {
@@ -473,7 +497,6 @@ function placeCompasses() {
     for (let ix = -4; ix <= 4; ix++) {
         for (let iz = -3; iz <= 3; iz++) {
             const x = ix * spacing, z = iz * spacing, y = 0;
-            if (nearAnyPole(x, y, z, 1.6)) continue;
             const g = new THREE.Group();
             const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 16), ringMat);
             const nCone = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.42, 8), nMat);
@@ -498,7 +521,6 @@ function placeArrows() {
         for (let iy = 0; iy <= 2; iy++) {
             for (let iz = -2; iz <= 2; iz++) {
                 const x = ix * spacing, y = iy * 1.4 - 0.2, z = iz * spacing;
-                if (nearAnyPole(x, y, z, 1.4)) continue;
                 const origin = new THREE.Vector3(x, y, z);
                 const arrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), origin, 0.7, PHYSICS_COLORS.bField, 0.22, 0.14);
                 arrowsGroup.add(arrow);
@@ -544,10 +566,11 @@ function updateCompassesAndArrows() {
 }
 
 function updateReadouts() {
+    if (!probeMesh) return;
     const probe = probeMesh.position;
     const { bx, by, bz } = totalField(probe.x, probe.y, probe.z);
     const mag = Math.sqrt(bx * bx + by * by + bz * bz);
-    document.getElementById('dataB').textContent = mag.toExponential(2) + ' (arb.)';
+    document.getElementById('dataB').textContent = mag.toExponential(2) + ' ' + t('data.arb');
     const modeKey = state.mode === 'bar' ? 'mode.bar' : state.mode === 'two' ? 'mode.two' : 'mode.horseshoe';
     document.getElementById('dataMode').textContent = t(modeKey);
 }
@@ -729,6 +752,18 @@ function setupCameraControls() {
 }
 
 function initThree() {
+    if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+    }
+    raycaster = new THREE.Raycaster();
+    pointer = new THREE.Vector2();
+    dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    hitPoint = new THREE.Vector3();
+    _v = new THREE.Vector3();
+    _v2 = new THREE.Vector3();
+    _q = new THREE.Quaternion();
+    X_AXIS = new THREE.Vector3(1, 0, 0);
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0xf1f5f9);
 
@@ -780,12 +815,18 @@ function initThree() {
     setupCameraControls();
     initMagnets();
     updateSimulation();
-    animate();
+    if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+    lastTs = null;
+    rafId = requestAnimationFrame(animate);
+    return true;
 }
 
-function animate() {
-    requestAnimationFrame(animate);
-    flowT += 0.008;
+function animate(ts) {
+    rafId = requestAnimationFrame(animate);
+    if (lastTs === null) { lastTs = ts; return; }
+    const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+    lastTs = ts;
+    flowT += dt * 0.48;
     if (state.showFlow) {
         particlesGroup.visible = true;
         for (const p of flowParticles) {
@@ -841,10 +882,12 @@ document.getElementById('strengthSlider').addEventListener('input', (e) => {
 document.getElementById('showCompass').addEventListener('change', (e) => {
     state.showCompass = e.target.checked;
     compassGroup.visible = state.showCompass;
+    updateCompassesAndArrows();
 });
 document.getElementById('showArrows').addEventListener('change', (e) => {
     state.showArrows = e.target.checked;
     arrowsGroup.visible = state.showArrows;
+    updateCompassesAndArrows();
 });
 document.getElementById('showFlow').addEventListener('change', (e) => {
     state.showFlow = e.target.checked;
@@ -864,17 +907,21 @@ document.getElementById('resetFullBtn').addEventListener('click', () => {
 });
 
 window.addEventListener('resize', () => {
-    if (!camera || !renderer) return;
-    camera.aspect = container.offsetWidth / container.offsetHeight;
+    if (!camera || !renderer || !container) return;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setSize(container.offsetWidth, container.offsetHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h);
 });
 
 const translations = {
     en: {
         'nav.back': 'Back to Home',
         'page.title': '3D Magnetic Field Visualizer',
-        'page.description': 'Explore 3D field lines around bar and horseshoe magnets. Drag magnets to move them; compass needles (green) align with the local B field.',
+        'page.description': 'Explore 3D field lines around bar and horseshoe magnets. Drag magnets to move them; compass needles (red N / blue S) align with the local B field.',
         'controls.title': 'Controls',
         'controls.reset': 'Reset',
         'controls.resetPos': 'Reset Positions',
@@ -897,7 +944,7 @@ const translations = {
         'legend.north': 'North Pole (N)',
         'legend.south': 'South Pole (S)',
         'legend.field': 'Magnetic Field B (N → S)',
-        'legend.compass': 'Compass Needles',
+        'legend.compass': 'Compass Needles (red N / blue S)',
         'legend.compassShort': 'Compass',
         'canvas.hint': 'Drag magnet • Empty space rotates • Scroll zooms',
         'info.title': 'Key Concepts',
@@ -906,12 +953,14 @@ const translations = {
         'info.3': 'A compass needle aligns with the local field direction.',
         'info.4': 'Field strength is stronger where lines are closer together.',
         'formula.title': 'Dipole Model',
-        'formula.desc': 'Each magnet is modelled as N and S monopoles. The net field is their superposition. Lines never cross; density indicates |B|.'
+        'formula.far': '(far field)',
+        'formula.desc': 'Each magnet is modelled as N and S monopoles. The net field is their superposition. Lines never cross; density indicates |B|.',
+        'data.arb': '(arb.)'
     },
     zh: {
         'nav.back': '返回首頁',
         'page.title': '三維磁場可視化器',
-        'page.description': '探索條形及馬蹄形磁鐵的三維磁力線。拖動磁鐵改變位置；綠色指南針對準局部 B 場。',
+        'page.description': '探索條形及馬蹄形磁鐵的三維磁力線。拖動磁鐵改變位置；指南針（紅 N／藍 S）對準局部 B 場。',
         'controls.title': '控制面板',
         'controls.reset': '重設',
         'controls.resetPos': '重設位置',
@@ -934,7 +983,7 @@ const translations = {
         'legend.north': '北極 (N)',
         'legend.south': '南極 (S)',
         'legend.field': '磁場 B（N → S）',
-        'legend.compass': '指南針',
+        'legend.compass': '指南針（紅 N／藍 S）',
         'legend.compassShort': '指南針',
         'canvas.hint': '拖動磁鐵 • 空白處旋轉視角 • 滾輪縮放',
         'info.title': '核心概念',
@@ -943,12 +992,14 @@ const translations = {
         'info.3': '指南針對準局部磁場方向。',
         'info.4': '磁力線越密集，磁場越強。',
         'formula.title': '偶極模型',
-        'formula.desc': '每塊磁鐵以 N、S 磁單極模擬，淨場為兩者疊加。磁力線不相交，密度反映 |B|。'
+        'formula.far': '（遠場）',
+        'formula.desc': '每塊磁鐵以 N、S 磁單極模擬，淨場為兩者疊加。磁力線不相交，密度反映 |B|。',
+        'data.arb': '（任意單位）'
     },
     cn: {
         'nav.back': '返回首页',
         'page.title': '三维磁场可视化器',
-        'page.description': '探索条形及马蹄形磁铁的三维磁力线。拖动磁铁改变位置；绿色指南针对准局部 B 场。',
+        'page.description': '探索条形及马蹄形磁铁的三维磁力线。拖动磁铁改变位置；指南针（红 N／蓝 S）对准局部 B 场。',
         'controls.title': '控制面板',
         'controls.reset': '重置',
         'controls.resetPos': '重置位置',
@@ -971,7 +1022,7 @@ const translations = {
         'legend.north': '北极 (N)',
         'legend.south': '南极 (S)',
         'legend.field': '磁场 B（N → S）',
-        'legend.compass': '指南针',
+        'legend.compass': '指南针（红 N／蓝 S）',
         'legend.compassShort': '指南针',
         'canvas.hint': '拖动磁铁 • 空白处旋转视角 • 滚轮缩放',
         'info.title': '核心概念',
@@ -980,7 +1031,9 @@ const translations = {
         'info.3': '指南针对准局部磁场方向。',
         'info.4': '磁力线越密集，磁场越强。',
         'formula.title': '偶极模型',
-        'formula.desc': '每块磁铁以 N、S 磁单极模拟，净场为两者叠加。磁力线不相交，密度反映 |B|。'
+        'formula.far': '（远场）',
+        'formula.desc': '每块磁铁以 N、S 磁单极模拟，净场为两者叠加。磁力线不相交，密度反映 |B|。',
+        'data.arb': '（任意单位）'
     }
 };
 
@@ -994,15 +1047,16 @@ function normalizeLang(raw) {
 if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
     let currentLang = normalizeLang(window.PhysicsI18n ? PhysicsI18n.get() : localStorage.getItem('preferred_language'));
 
-function setLanguage(lang) {
-    const _storageLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : lang;
-    currentLang = normalizeLang(lang);
-    if (window.PhysicsI18n) PhysicsI18n.set(_storageLang);
-    else localStorage.setItem('preferred_language', _storageLang);
+function setLanguage(lang, persist = true) {
+    currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : normalizeLang(lang);
+    if (persist) {
+        if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+        else localStorage.setItem('preferred_language', currentLang);
+    }
     document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-cn' || currentLang === 'cn' ? 'zh-CN' : currentLang === 'zh-hk' || currentLang === 'zh' ? 'zh-HK' : 'en');
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        const val = translations[currentLang]?.[key];
+        const val = t(key);
         if (!val) return;
         if (el.tagName === 'OPTION') el.textContent = val;
         else if (key.includes('desc') || key.includes('description')) el.innerHTML = val;
@@ -1019,8 +1073,8 @@ function setLanguage(lang) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-    setLanguage(currentLang);
     initThree();
+    setLanguage(currentLang, false);
 });
 </script>
 

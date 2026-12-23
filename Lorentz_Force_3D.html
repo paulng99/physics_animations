@@ -24,7 +24,12 @@
         }
     </script>
     <style>
-        body { margin: 0; overflow: hidden; background-color: #f0f0f0; }
+        body { margin: 0; background-color: #f0f0f0; }
+        #canvas-container { touch-action: none; }
+        @media (max-width: 640px) {
+            #ui-panel { max-height: min(72vh, 560px); }
+            #ui-panel.collapsed #explanation-content { display: none; }
+        }
         /* Custom scrollbar for panel */
         ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -41,14 +46,19 @@
 </head>
 <body class="font-sans text-gray-800">
 
+    <div class="relative w-full h-screen min-h-[420px]">
+    <a href="index.html" class="absolute top-4 right-4 z-20 inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/90 text-sm font-semibold text-blue-600 shadow-sm min-h-[44px]">
+        <span>←</span><span data-i18n="nav.back">Back to Home</span>
+    </a>
     <!-- UI Panel -->
-    <div id="ui-panel" class="absolute top-5 left-5 w-96 bg-white/95 backdrop-blur-md p-6 rounded-xl shadow-2xl border border-gray-200 z-10 max-h-[90vh] overflow-y-auto transition-all duration-300">
-        <h1 class="text-2xl font-bold text-gray-900 border-b-2 border-blue-600 pb-3 mb-4 flex justify-between items-center flex-wrap gap-2">
+    <div id="ui-panel" class="absolute top-4 left-4 right-4 sm:right-auto w-auto sm:w-96 max-w-[calc(100vw-2rem)] bg-white/95 backdrop-blur-md p-4 sm:p-6 rounded-xl shadow-2xl border border-gray-200 z-10 max-h-[90vh] overflow-y-auto transition-all duration-300">
+        <h1 class="text-xl sm:text-2xl font-bold text-gray-900 border-b-2 border-blue-600 pb-3 mb-4 flex justify-between items-center flex-wrap gap-2">
             <span data-i18n="page.title">Lorentz Force Simulation</span>
-            <div class="flex gap-1">
-                 <button onclick="setLanguage('zh-hk')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100 bg-gray-100" data-lang="zh-hk">繁</button>
-                 <button onclick="setLanguage('zh-cn')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100 bg-gray-100" data-lang="zh-cn">简</button>
-                 <button onclick="setLanguage('en')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100 bg-blue-600 text-white" data-lang="en">EN</button>
+            <div class="flex gap-1 items-center">
+                 <button onclick="setLanguage('zh-hk')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100 bg-gray-100 min-h-[36px]" data-lang="zh-hk">繁</button>
+                 <button onclick="setLanguage('zh-cn')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100 bg-gray-100 min-h-[36px]" data-lang="zh-cn">简</button>
+                 <button onclick="setLanguage('en')" class="lang-btn px-2 py-1 rounded text-xs font-medium transition hover:bg-blue-100 bg-blue-600 text-white min-h-[36px]" data-lang="en">EN</button>
+                 <button id="panel-toggle" type="button" class="sm:hidden px-2 py-1 rounded-lg bg-slate-100 text-xs font-semibold min-h-[36px]" data-i18n="panel.toggle">Hide</button>
             </div>
         </h1>
         
@@ -106,44 +116,45 @@
 
     <div id="canvas-container" data-gl-host class="absolute top-0 left-0 w-full h-full z-0"></div>
     
-    <div id="controls-hint" class="absolute bottom-6 right-6 bg-gray-900/80 backdrop-blur-sm text-white px-5 py-3 rounded-full text-sm font-medium pointer-events-none z-10 shadow-lg border border-gray-700" data-i18n="controls.hint">
+    <div id="controls-hint" class="absolute bottom-6 right-6 bg-gray-900/80 backdrop-blur-sm text-white px-5 py-3 rounded-full text-sm font-medium pointer-events-none z-10 shadow-lg border border-gray-700 hidden sm:block" data-i18n="controls.hint">
         Left Click: Rotate | Right Click: Pan | Scroll: Zoom
+    </div>
     </div>
 
     <script>
         // --- 1. Scene Setup ---
         const container = document.getElementById('canvas-container');
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0xf0f0f0);
-        scene.fog = new THREE.Fog(0xf0f0f0, 20, 100);
+        if (typeof THREE === 'undefined') {
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        }
+        const scene = (typeof THREE !== 'undefined') ? new THREE.Scene() : null;
+        if (scene) {
+            scene.background = new THREE.Color(0xf0f0f0);
+            scene.fog = new THREE.Fog(0xf0f0f0, 20, 100);
+        }
 
-        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const camera = (typeof THREE !== 'undefined') ? new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000) : null;
         
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.shadowMap.enabled = true;
-        container.appendChild(renderer.domElement);
+        const renderer = (typeof THREE !== 'undefined') ? new THREE.WebGLRenderer({ antialias: true }) : null;
+        if (renderer) {
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            container.appendChild(renderer.domElement);
+        }
 
         // Resize Listener
         window.addEventListener('resize', () => {
-            const width = window.innerWidth;
-            const height = window.innerHeight;
+            if (!renderer || !camera || !container) return;
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            if (width <= 0 || height <= 0) return;
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             renderer.setSize(width, height);
             camera.aspect = width / height;
             camera.updateProjectionMatrix();
         });
 
-        // Lights
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-        scene.add(ambientLight);
-        const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
-        dirLight.position.set(10, 20, 10);
-        dirLight.castShadow = true;
-        scene.add(dirLight);
-
-        // --- 2. Objects ---
-
-        // State variables
         const state = {
             angle: 30, // degrees
             currentDirection: 1, // 1: Q->P (Into screen in side view), -1: P->Q
@@ -154,6 +165,20 @@
             userInteracted: false
         };
         const defaults = { angle: 30, currentDirection: 1, bFieldDirection: -1 };
+        let lastTs = null;
+        let rafId = null;
+        let lastPhysicsKey = '';
+
+        if (scene && camera && renderer) {
+        // Lights
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+        dirLight.position.set(10, 20, 10);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        // --- 2. Objects ---
 
         const materials = {
             rail: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.4 }), // Slate-400
@@ -175,7 +200,7 @@
         // Rails
         const railLength = 12;
         const railSep = 4;
-        const railGeo = new THREE.BoxGeometry(0.2, 0.2, railLength);
+        const railGeo = new THREE.BoxGeometry(railLength, 0.2, 0.2);
         
         const leftRail = new THREE.Mesh(railGeo, materials.rail);
         leftRail.position.set(0, 0, -railSep/2);
@@ -230,14 +255,38 @@
         const bFieldGroup = new THREE.Group();
         scene.add(bFieldGroup);
         
-        function updateBField() {
-            while(bFieldGroup.children.length > 0){ 
-                bFieldGroup.remove(bFieldGroup.children[0]); 
+        function disposeMaterial(mat) {
+            if (!mat) return;
+            const list = Array.isArray(mat) ? mat : [mat];
+            list.forEach((m) => {
+                if (!m) return;
+                if (m.map && typeof m.map.dispose === 'function') m.map.dispose();
+                if (typeof m.dispose === 'function') m.dispose();
+            });
+        }
+
+        function disposeObject(obj) {
+            obj.traverse((child) => {
+                const isArrowPart = child.parent && child.parent.isArrowHelper;
+                if (child.geometry && !isArrowPart) child.geometry.dispose();
+                if (child.material) disposeMaterial(child.material);
+            });
+        }
+
+        function clearGroup(group) {
+            while (group.children.length > 0) {
+                const child = group.children[0];
+                group.remove(child);
+                disposeObject(child);
             }
+        }
+
+        function updateBField() {
+            clearGroup(bFieldGroup);
             
             const arrowLen = 2;
             const color = materials.arrowB;
-            const dir = new THREE.Vector3(0, state.bFieldDirection, 0);
+            const dir = new THREE.Vector3(0, Number(state.bFieldDirection), 0);
             
             for(let x = -5; x <= 5; x+=3) {
                 for(let z = -5; z <= 5; z+=3) {
@@ -270,7 +319,7 @@
         inclineGroup.add(wireGroup);
         
         function updateWires() {
-            while(wireGroup.children.length > 0) wireGroup.remove(wireGroup.children[0]);
+            clearGroup(wireGroup);
             
             const topX = -railLength/2;
             const zL = -railSep/2; // Left Rail
@@ -300,7 +349,7 @@
             const plus = makeTextSprite("+", 20);
             const minus = makeTextSprite("-", 20);
             
-            if (state.currentDirection === 1) {
+            if (Number(state.currentDirection) === 1) {
                 plus.position.set(topX - 1, 0.5, zL);
                 minus.position.set(topX - 1, 0.5, zR);
             } else {
@@ -327,12 +376,15 @@
             
             // 4. Calculate Vectors
             // Current Vector I
-            let dirI = new THREE.Vector3(0, 0, 1); // Q to P (World +Z)
-            if (state.currentDirection === -1) dirI.set(0, 0, -1);
+            // Side-view camera sits at +Z looking toward -Z, so "Into Screen" is -Z.
+            const iDir = Number(state.currentDirection);
+            const bDir = Number(state.bFieldDirection);
+            let dirI = new THREE.Vector3(0, 0, -1); // Q to P into screen
+            if (iDir === -1) dirI.set(0, 0, 1);
             
             // Magnetic Field B
             let dirB = new THREE.Vector3(0, -1, 0); // Down
-            if (state.bFieldDirection === 1) dirB.set(0, 1, 0);
+            if (bDir === 1) dirB.set(0, 1, 0);
             
             // Force F = I x B
             let dirF = new THREE.Vector3().crossVectors(dirI, dirB);
@@ -343,13 +395,13 @@
             forceArrow.userData.targetLen = 5;
 
             currentArrow.position.copy(rodWorldPos);
-            currentArrow.position.z -= 0.5 * state.currentDirection;
+            currentArrow.position.z += 0.5 * iDir;
             currentArrow.setDirection(dirI);
             currentArrow.setColor(materials.arrowI);
             
-            // Labels position
-            lblQ.position.set(0, 0.5, -railSep/2 - 0.5);
-            lblP.position.set(0, 0.5, railSep/2 + 0.5);
+            // Q near +Z (viewer in side view), P toward -Z (into screen)
+            lblQ.position.set(0, 0.5, railSep/2 + 0.5);
+            lblP.position.set(0, 0.5, -railSep/2 - 0.5);
             
             updateWires();
         }
@@ -369,57 +421,89 @@
 
         // --- 5. Animation Loop ---
         
-        function animate() {
-            requestAnimationFrame(animate);
+        function physicsKey() {
+            return [state.angle, Number(state.currentDirection), Number(state.bFieldDirection), state.showVectors].join('|');
+        }
+
+        function damp(cur, tgt, lambda, dt) {
+            return cur + (tgt - cur) * (1 - Math.exp(-lambda * dt));
+        }
+
+        function animate(ts) {
+            rafId = requestAnimationFrame(animate);
+            if (!renderer || !scene || !camera) return;
+            if (lastTs === null) { lastTs = ts; return; }
+            const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+            lastTs = ts;
 
             if (!state.userInteracted) {
-                state.angle = 30 + Math.sin(Date.now() * 0.00035) * 8;
-                sphereCoords.phi += 0.0015;
+                state.angle = 30 + Math.sin(ts * 0.00035) * 8;
+                sphereCoords.phi += 0.09 * dt;
                 updateCamera();
             }
 
-            updatePhysics();
+            const key = physicsKey();
+            if (key !== lastPhysicsKey) {
+                lastPhysicsKey = key;
+                updatePhysics();
+            } else if (!state.userInteracted) {
+                inclineGroup.rotation.z = THREE.MathUtils.degToRad(state.angle);
+                const rodWorldPos = new THREE.Vector3();
+                rod.getWorldPosition(rodWorldPos);
+                forceArrow.userData.targetPos = rodWorldPos.clone();
+                currentArrow.position.copy(rodWorldPos);
+            }
 
-            // Lerp force arrow
+            // Interpolate signed length through zero so a 180° Force flip is possible.
             if (forceArrow.userData.targetDir) {
-                const cur = forceArrow.userData.smoothDir || forceArrow.userData.targetDir.clone();
-                cur.lerp(forceArrow.userData.targetDir, 0.08).normalize();
-                forceArrow.userData.smoothDir = cur;
-                forceArrow.setDirection(cur);
-                forceArrow.position.lerp(forceArrow.userData.targetPos, 0.08);
-                state.forceLen += (forceArrow.userData.targetLen - state.forceLen) * 0.08;
-                forceArrow.setLength(state.forceLen, 0.8, 0.5);
+                const target = forceArrow.userData.targetDir.clone().normalize();
+                const targetSigned = (target.x >= 0 ? 1 : -1) * (forceArrow.userData.targetLen || 0);
+                if (forceArrow.userData.signedLen == null) forceArrow.userData.signedLen = targetSigned;
+                forceArrow.userData.signedLen = damp(forceArrow.userData.signedLen, targetSigned, 10, dt);
+                const signed = forceArrow.userData.signedLen;
+                const dir = new THREE.Vector3(signed >= 0 ? 1 : -1, 0, 0);
+                forceArrow.userData.smoothDir = dir;
+                forceArrow.setDirection(dir);
+                forceArrow.position.lerp(forceArrow.userData.targetPos, 1 - Math.exp(-8 * dt));
+                const len = Math.max(0.001, Math.abs(signed));
+                forceArrow.visible = Math.abs(signed) > 0.05;
+                forceArrow.setLength(len, 0.8, 0.5);
                 forceArrow.setColor(materials.arrowForce);
             }
 
-            // Current particles along rod (local Z)
             const half = (railSep + 1) / 2;
-            const dir = state.currentDirection;
+            const dir = Number(state.currentDirection);
             currentParticles.children.forEach((p) => {
-                p.userData.t = (p.userData.t + 0.008 * dir + 1) % 1;
-                p.position.set(0, 0.55, -half + p.userData.t * half * 2);
+                // dir=1 flows Q(+Z) → P(-Z)
+                p.userData.t = (p.userData.t + 0.48 * dir * dt + 1) % 1;
+                p.position.set(0, 0.55, half - p.userData.t * half * 2);
             });
 
             renderer.render(scene, camera);
         }
         
-        animate();
+        if (renderer) {
+            updatePhysics();
+            lastPhysicsKey = physicsKey();
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+            rafId = requestAnimationFrame(animate);
+        }
 
         // --- 6. Interactions ---
 
         container.addEventListener('mousedown', (e) => { 
-            if (e.target.closest('#ui-panel, .dg')) return;
+            if (e.target.closest('#ui-panel, .dg, a')) return;
             isDragging = true;
             state.userInteracted = true;
-            previousMousePosition = { x: e.offsetX, y: e.offsetY }; 
+            previousMousePosition = { x: e.clientX, y: e.clientY }; 
         });
         
-        container.addEventListener('mouseup', () => { isDragging = false; });
+        window.addEventListener('mouseup', () => { isDragging = false; });
         
-        container.addEventListener('mousemove', (e) => {
+        window.addEventListener('mousemove', (e) => {
             if(isDragging) {
-                const deltaX = e.offsetX - previousMousePosition.x;
-                const deltaY = e.offsetY - previousMousePosition.y;
+                const deltaX = e.clientX - previousMousePosition.x;
+                const deltaY = e.clientY - previousMousePosition.y;
 
                 sphereCoords.phi -= deltaX * 0.01;
                 sphereCoords.theta -= deltaY * 0.01;
@@ -428,15 +512,16 @@
 
                 updateCamera();
             }
-            previousMousePosition = { x: e.offsetX, y: e.offsetY };
+            previousMousePosition = { x: e.clientX, y: e.clientY };
         });
         
         container.addEventListener('wheel', (e) => {
+            e.preventDefault();
             state.userInteracted = true;
             sphereCoords.radius += e.deltaY * 0.05;
             sphereCoords.radius = Math.max(5, Math.min(50, sphereCoords.radius));
             updateCamera();
-        });
+        }, { passive: false });
 
         // Touch: single-finger rotate, two-finger pinch zoom
         let lastTouchDist = null, lastTouchX = null, lastTouchY = null;
@@ -508,6 +593,7 @@
                 state.bFieldDirection = 1;
                 state.angle = 45;
             }
+            lastPhysicsKey = '';
             syncGuiFromState();
         };
 
@@ -517,6 +603,8 @@
             state.currentDirection = defaults.currentDirection;
             state.bFieldDirection = defaults.bFieldDirection;
             state.forceLen = 3;
+            lastTs = null;
+            lastPhysicsKey = '';
             sphereCoords = { radius: 25, theta: Math.PI/3, phi: Math.PI/4 };
             updateCamera();
             syncGuiFromState();
@@ -530,10 +618,14 @@
                 if (c.property === 'bFieldDirection') c.setValue(state.bFieldDirection);
             });
         }
+        }
         
         // Language Translation System
         const translations = {
             en: {
+                'nav.back': 'Back to Home',
+                'panel.toggle': 'Hide',
+                'panel.show': 'Show',
                 'page.title': 'Lorentz Force Simulation',
                 'page.desc': 'Interactive visualization of the magnetic force on a current-carrying rod placed on inclined rails.',
                 'legend.title': 'Vector Legend',
@@ -558,6 +650,9 @@
                 'gui.opt.up': 'Up'
             },
             zh: {
+                'nav.back': '返回首頁',
+                'panel.toggle': '隱藏',
+                'panel.show': '顯示',
                 'page.title': '勞侖茲力模擬',
                 'page.desc': '互動式模擬：觀察放置在傾斜軌道上的載流導體所受的磁力。',
                 'legend.title': '向量圖例',
@@ -582,6 +677,9 @@
                 'gui.opt.up': '向上'
             },
             cn: {
+                'nav.back': '返回首页',
+                'panel.toggle': '隐藏',
+                'panel.show': '显示',
                 'page.title': '洛伦兹力模拟',
                 'page.desc': '互动式模拟：观察放置在倾斜轨道上的载流导体所受的磁力。',
                 'legend.title': '向量图例',
@@ -613,7 +711,11 @@
         let gui;
 
         function t(key) {
-            return (translations[currentLang] && translations[currentLang][key]) || key;
+            const bundle = window.PhysicsI18n
+                ? PhysicsI18n.resolve(translations, currentLang)
+                : (translations[currentLang] || translations.en || {});
+            if (bundle && bundle[key] !== undefined) return bundle[key];
+            return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
         }
 
         function setupGUI() {
@@ -633,53 +735,69 @@
             gui.domElement.style.marginTop = '20px';
             gui.domElement.style.width = '100%';
 
-            gui.add(state, 'angle', 0, 60).name(t('gui.angle')).step(1).onChange(() => { state.userInteracted = true; });
+            gui.add(state, 'angle', 0, 60).name(t('gui.angle')).step(1).onChange(() => { state.userInteracted = true; lastPhysicsKey = ''; });
             
             const currentOpts = {};
             currentOpts[t('gui.opt.into')] = 1;
             currentOpts[t('gui.opt.out')] = -1;
-            gui.add(state, 'currentDirection', currentOpts).name(t('gui.current')).onChange(() => { state.userInteracted = true; });
+            gui.add(state, 'currentDirection', currentOpts).name(t('gui.current')).onChange((v) => {
+                state.currentDirection = Number(v);
+                state.userInteracted = true;
+                lastPhysicsKey = '';
+            });
             
             const bOpts = {};
             bOpts[t('gui.opt.down')] = -1;
             bOpts[t('gui.opt.up')] = 1;
-            gui.add(state, 'bFieldDirection', bOpts).name(t('gui.bfield')).onChange(() => { state.userInteracted = true; });
+            gui.add(state, 'bFieldDirection', bOpts).name(t('gui.bfield')).onChange((v) => {
+                state.bFieldDirection = Number(v);
+                state.userInteracted = true;
+                lastPhysicsKey = '';
+            });
 
             window._lorentzGui = gui;
         }
 
-        function setLanguage(lang) {
-            currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
+        function setLanguage(lang, persist = true) {
+            currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+            if (persist) {
+                if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+                else localStorage.setItem('preferred_language', currentLang);
+            }
             
             document.querySelectorAll('[data-i18n]').forEach(el => {
                 const key = el.getAttribute('data-i18n');
-                if (translations[lang] && translations[lang][key]) {
-                    if (key.includes('desc') || key.includes('legend')) {
-                        el.innerHTML = translations[lang][key];
-                    } else {
-                        el.textContent = translations[lang][key];
-                    }
-                }
+                const val = t(key);
+                if (val == null) return;
+                if (key.includes('desc') || key.includes('legend')) el.innerHTML = val;
+                else el.textContent = val;
             });
             
             document.querySelectorAll('.lang-btn').forEach(btn => {
-                if (btn.getAttribute('data-lang') === lang) {
-                    btn.classList.add('bg-blue-600', 'text-white');
-                    btn.classList.remove('bg-gray-100');
-                } else {
-                    btn.classList.remove('bg-blue-600', 'text-white');
-                    btn.classList.add('bg-gray-100');
-                }
+                const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
+                btn.classList.toggle('bg-blue-600', active);
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('bg-gray-100', !active);
             });
             
-            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-cn' || lang === 'cn' ? 'zh-CN' : lang === 'zh-hk' || lang === 'zh' ? 'zh-HK' : 'en');
+            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-cn' ? 'zh-CN' : currentLang === 'zh-hk' ? 'zh-HK' : 'en');
             
             setupGUI();
+            const toggle = document.getElementById('panel-toggle');
+            const panel = document.getElementById('ui-panel');
+            if (toggle && panel) toggle.textContent = panel.classList.contains('collapsed') ? t('panel.show') : t('panel.toggle');
         }
 
         window.onload = () => {
-            setLanguage(currentLang);
+            setLanguage(currentLang, false);
+            const toggle = document.getElementById('panel-toggle');
+            const panel = document.getElementById('ui-panel');
+            if (toggle && panel) {
+                toggle.addEventListener('click', () => {
+                    panel.classList.toggle('collapsed');
+                    toggle.textContent = panel.classList.contains('collapsed') ? t('panel.show') : t('panel.toggle');
+                });
+            }
         };
 
     </script>

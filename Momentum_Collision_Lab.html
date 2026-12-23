@@ -14,9 +14,12 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
-    #three-container { width: 100%; height: 460px; cursor: grab; touch-action: none; }
+    #three-container { width: 100%; height: 280px; cursor: grab; touch-action: none; }
     #three-container:active { cursor: grabbing; }
+    @media (min-width: 640px) { #three-container { height: 380px; } }
+    @media (min-width: 1024px) { #three-container { height: 460px; } }
     .glass { background: rgba(255,255,255,0.85); backdrop-filter: blur(12px); }
+    input[type=range] { min-height: 44px; }
   </style>
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 text-slate-800">
@@ -29,6 +32,7 @@
       <div class="flex gap-2">
         <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" onclick="setLanguage('en')" data-lang="en">EN</button>
         <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" onclick="setLanguage('zh-hk')" data-lang="zh-hk">繁</button>
+        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" onclick="setLanguage('zh-cn')" data-lang="zh-cn">简</button>
       </div>
     </div>
   </nav>
@@ -44,7 +48,7 @@
         <div class="glass rounded-2xl border border-white/60 p-5 space-y-4">
           <div class="flex items-center justify-between">
             <h2 class="font-semibold" data-i18n="controls">Controls</h2>
-            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:underline" data-i18n="reset">Reset</button>
+            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:underline min-h-[44px]" data-i18n="reset">Reset</button>
           </div>
 
           <label class="block text-sm"><span data-i18n="m1">Cart A mass m₁ (kg)</span>: <span id="m1Value" class="font-semibold text-blue-600">1.0</span></label>
@@ -76,6 +80,7 @@
           <div class="flex justify-between"><span class="text-slate-600" data-i18n="keAfter">KE after</span><span id="keAfter" class="font-semibold text-red-600">4.50 J</span></div>
           <div class="flex justify-between"><span class="text-slate-600" data-i18n="v1After">v₁ after</span><span id="v1After" class="font-semibold text-green-600">-0.60 m/s</span></div>
           <div class="flex justify-between"><span class="text-slate-600" data-i18n="v2After">v₂ after</span><span id="v2After" class="font-semibold text-green-600">2.40 m/s</span></div>
+          <div id="noCollisionMsg" class="hidden mt-2 text-xs font-semibold text-amber-700" data-i18n="noCollision">No collision — Cart A does not catch Cart B</div>
         </div>
 
         <div class="bg-slate-900 text-white rounded-2xl p-5 text-sm">
@@ -83,7 +88,7 @@
           <ul class="space-y-1 text-slate-300">
             <li>m₁u₁ + m₂u₂ = m₁v₁ + m₂v₂</li>
             <li>KE = ½ mv²</li>
-            <li>Inelastic: v₁ = v₂</li>
+            <li data-i18n="formula.inelastic">Inelastic: v₁ = v₂</li>
           </ul>
         </div>
       </aside>
@@ -96,7 +101,7 @@
             <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-blue-600">A</span>
             <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-emerald-700">B</span>
           </div>
-          <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint">Drag to rotate • Scroll / pinch zoom</div>
+          <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none hidden sm:block" data-i18n="hint">Drag to rotate • Scroll / pinch zoom</div>
         </div>
       </div>
     </div>
@@ -104,6 +109,8 @@
 
   <script>
     const PHYSICS_COLORS = { velocity: 0x16a34a, force: 0xdc2626, accel: 0x9333ea };
+    const TRACK_Y = 0.12;
+    const DEFAULTS = { m1: 1.0, m2: 1.5, u1: 3.0, u2: 0.0, type: 'elastic' };
 
     const translations = {
       en: {
@@ -115,8 +122,10 @@
         type: 'Collision type', elastic: 'Elastic', inelastic: 'Perfectly Inelastic',
         results: 'Results', pBefore: 'Momentum before', pAfter: 'Momentum after',
         keBefore: 'KE before', keAfter: 'KE after', v1After: 'v₁ after', v2After: 'v₂ after',
-        formulaTitle: 'HKDSE Formula Focus', legend: { v: 'v — Velocity' },
-        hint: 'Drag to rotate • Scroll / pinch zoom'
+        formulaTitle: 'HKDSE Formula Focus', 'legend.v': 'v — Velocity',
+        hint: 'Drag to rotate • Scroll / pinch zoom',
+        noCollision: 'No collision — Cart A does not catch Cart B',
+        'formula.inelastic': 'Inelastic: v₁ = v₂'
       },
       'zh-hk': {
         back: '返回主題頁', title: '動量與碰撞實驗室',
@@ -127,26 +136,49 @@
         type: '碰撞類型', elastic: '彈性碰撞', inelastic: '完全非彈性碰撞',
         results: '結果', pBefore: '碰撞前動量', pAfter: '碰撞後動量',
         keBefore: '碰撞前動能', keAfter: '碰撞後動能', v1After: '碰撞後 v₁', v2After: '碰撞後 v₂',
-        formulaTitle: 'HKDSE 重點公式', legend: { v: 'v — 速度' },
-        hint: '拖曳旋轉 • 滾輪／雙指縮放'
+        formulaTitle: 'HKDSE 重點公式', 'legend.v': 'v — 速度',
+        hint: '拖曳旋轉 • 滾輪／雙指縮放',
+        noCollision: '不會碰撞 — 小車 A 追不上小車 B',
+        'formula.inelastic': '非彈性：v₁ = v₂'
+      },
+      'zh-cn': {
+        back: '返回主题页', title: '动量与碰撞实验室',
+        subtitle: '以 3D 验证弹性与完全非弹性碰撞的动量守恒。',
+        start: '开始', reset: '重置', controls: '控制面板',
+        m1: '小车 A 质量 m₁ (kg)', m2: '小车 B 质量 m₂ (kg)',
+        u1: '小车 A 初速 u₁ (m/s)', u2: '小车 B 初速 u₂ (m/s)',
+        type: '碰撞类型', elastic: '弹性碰撞', inelastic: '完全非弹性碰撞',
+        results: '结果', pBefore: '碰撞前动量', pAfter: '碰撞后动量',
+        keBefore: '碰撞前动能', keAfter: '碰撞后动能', v1After: '碰撞后 v₁', v2After: '碰撞后 v₂',
+        formulaTitle: 'HKDSE 重点公式', 'legend.v': 'v — 速度',
+        hint: '拖曳旋转 • 滚轮／双指缩放',
+        noCollision: '不会碰撞 — 小车 A 追不上小车 B',
+        'formula.inelastic': '非弹性：v₁ = v₂'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
 
     let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : 'en');
 
-    function setLanguage(lang) {
-      currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+    function t(key) {
+      const bundle = window.PhysicsI18n
+        ? PhysicsI18n.resolve(translations, currentLang)
+        : (translations[currentLang] || translations.en || {});
+      if (bundle && bundle[key] !== undefined) return bundle[key];
+      return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+    }
+
+    function setLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('[data-i18n]').forEach((el) => {
-        const key = el.getAttribute('data-i18n');
-        const dict = translations[lang];
-        let text = dict[key];
-        if (key === 'legend.v') text = dict.legend?.v;
-        if (text) el.textContent = text;
+        const val = t(el.getAttribute('data-i18n'));
+        if (el.hasAttribute('data-i18n-html')) el.innerHTML = val;
+        else el.textContent = val;
       });
       document.querySelectorAll('.lang-btn').forEach((btn) => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('text-slate-600', !active);
@@ -177,10 +209,17 @@
       };
     }
 
+    function willCollide(u1, u2) {
+      return u1 > u2;
+    }
+
     function calculateOutcome() {
       const { m1, m2, u1, u2 } = getParams();
       let v1, v2;
-      if (state.collisionType === 'elastic') {
+      if (!willCollide(u1, u2)) {
+        v1 = u1;
+        v2 = u2;
+      } else if (state.collisionType === 'elastic') {
         v1 = ((m1 - m2) * u1 + 2 * m2 * u2) / (m1 + m2);
         v2 = ((m2 - m1) * u2 + 2 * m1 * u1) / (m1 + m2);
       } else {
@@ -192,7 +231,8 @@
         pBefore: m1 * u1 + m2 * u2,
         pAfter: m1 * v1 + m2 * v2,
         keBefore: 0.5 * m1 * u1 * u1 + 0.5 * m2 * u2 * u2,
-        keAfter: 0.5 * m1 * v1 * v1 + 0.5 * m2 * v2 * v2
+        keAfter: 0.5 * m1 * v1 * v1 + 0.5 * m2 * v2 * v2,
+        collides: willCollide(u1, u2)
       };
     }
 
@@ -208,15 +248,19 @@
       outputs.keAfter.textContent = `${r.keAfter.toFixed(2)} J`;
       outputs.v1After.textContent = `${r.v1.toFixed(2)} m/s`;
       outputs.v2After.textContent = `${r.v2.toFixed(2)} m/s`;
-      updateCartScale();
+      const msg = document.getElementById('noCollisionMsg');
+      msg.classList.toggle('hidden', r.collides);
+      if (cartA && cartB) updateCartScale();
     }
 
     const container = document.getElementById('three-container');
     let scene, camera, renderer, cartA, cartB, track, arrowA, arrowB;
     let isCameraDrag = false, startCamX, startCamY;
     let camTheta = 0.35, camPhi = 1.15, camRadius = 14;
+    let lastTs = null, rafId = null;
 
     function updateCameraFromSpherical() {
+      if (!camera) return;
       camera.position.x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
       camera.position.y = camRadius * Math.cos(camPhi);
       camera.position.z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
@@ -281,7 +325,7 @@
       const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
       [[-0.35, -0.32], [0.35, -0.32], [-0.35, 0.32], [0.35, 0.32]].forEach(([x, z]) => {
         const w = new THREE.Mesh(wheelGeo, wheelMat);
-        w.rotation.z = Math.PI / 2;
+        w.rotation.x = Math.PI / 2;
         w.position.set(x, 0.12, z);
         g.add(w);
       });
@@ -289,12 +333,18 @@
     }
 
     function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0xf1f5f9);
-      camera = new THREE.PerspectiveCamera(45, container.offsetWidth / container.offsetHeight, 0.1, 100);
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
       renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(container.offsetWidth, container.offsetHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
       renderer.shadowMap.enabled = true;
       container.appendChild(renderer.domElement);
 
@@ -329,7 +379,9 @@
 
       updateCameraFromSpherical();
       setupCameraControls();
-      animate();
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+      rafId = requestAnimationFrame(animate);
+      return true;
     }
 
     function updateCartScale() {
@@ -348,24 +400,29 @@
       arrow.setLength(Math.min(2.8, 0.4 + Math.abs(speed) * 0.45), 0.3, 0.18);
     }
 
-    let lastTs = performance.now();
     function animate(ts) {
-      requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (ts - lastTs) / 1000) || 0.016;
+      rafId = requestAnimationFrame(animate);
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
       lastTs = ts;
+      if (!renderer || !scene || !camera || !cartA) return;
       const r = calculateOutcome();
 
       if (state.running) {
         if (!state.collided) {
+          const x1Prev = state.x1;
+          const x2Prev = state.x2;
           state.x1 += r.u1 * dt;
           state.x2 += r.u2 * dt;
           const halfA = 0.6 * cartA.scale.x;
           const halfB = 0.6 * cartB.scale.x;
-          if (state.x1 + halfA >= state.x2 - halfB) {
+          if (r.collides && state.x1 + halfA >= state.x2 - halfB) {
+            const gap = (x2Prev - halfB) - (x1Prev + halfA);
+            const closing = (r.u1 - r.u2) * dt;
+            const f = closing > 1e-9 ? Math.max(0, Math.min(1, gap / closing)) : 0;
             state.collided = true;
-            const mid = (state.x1 + state.x2) / 2;
-            state.x1 = mid - halfA;
-            state.x2 = mid + halfB;
+            state.x1 = x1Prev + r.u1 * f * dt + r.v1 * (1 - f) * dt;
+            state.x2 = x2Prev + r.u2 * f * dt + r.v2 * (1 - f) * dt;
           }
         } else {
           state.x1 += r.v1 * dt;
@@ -376,26 +433,46 @@
         }
       }
 
-      cartA.position.set(state.x1, 0, 0);
-      cartB.position.set(state.x2, 0, 0);
+      cartA.position.set(state.x1, TRACK_Y, 0);
+      cartB.position.set(state.x2, TRACK_Y, 0);
 
       const vA = state.collided ? r.v1 : r.u1;
       const vB = state.collided ? r.v2 : r.u2;
       setVelArrow(arrowA, state.x1, vA);
       setVelArrow(arrowB, state.x2, vB);
 
-      // Spin wheels slightly when moving
-      cartA.children.forEach((c) => { if (c.geometry?.type === 'CylinderGeometry') c.rotation.x -= vA * dt * 2; });
-      cartB.children.forEach((c) => { if (c.geometry?.type === 'CylinderGeometry') c.rotation.x -= vB * dt * 2; });
+      if (state.running) {
+        cartA.children.forEach((c) => { if (c.geometry?.type === 'CylinderGeometry') c.rotation.z -= vA * dt * 2; });
+        cartB.children.forEach((c) => { if (c.geometry?.type === 'CylinderGeometry') c.rotation.z -= vB * dt * 2; });
+      }
 
       renderer.render(scene, camera);
     }
 
-    function resetSimulation() {
+    function parkCarts() {
       state.running = false;
       state.collided = false;
       state.x1 = -3.5;
       state.x2 = 3.5;
+      lastTs = null;
+    }
+
+    function resetSimulation(restoreDefaults) {
+      if (restoreDefaults) {
+        controls.m1.value = DEFAULTS.m1;
+        controls.m2.value = DEFAULTS.m2;
+        controls.u1.value = DEFAULTS.u1;
+        controls.u2.value = DEFAULTS.u2;
+        state.collisionType = DEFAULTS.type;
+        document.querySelectorAll('.collision-btn').forEach((b) => {
+          const active = b.dataset.type === DEFAULTS.type;
+          b.classList.toggle('bg-blue-600', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('bg-slate-200', !active);
+          b.classList.toggle('text-slate-700', !active);
+        });
+      }
+      parkCarts();
       camTheta = 0.35; camPhi = 1.15; camRadius = 14;
       updateCameraFromSpherical();
       updateReadings();
@@ -403,12 +480,8 @@
 
     Object.values(controls).forEach((input) => {
       input.addEventListener('input', () => {
+        parkCarts();
         updateReadings();
-        if (!state.running) {
-          state.x1 = -3.5;
-          state.x2 = 3.5;
-          state.collided = false;
-        }
       });
     });
 
@@ -422,7 +495,8 @@
           b.classList.toggle('bg-slate-200', !active);
           b.classList.toggle('text-slate-700', !active);
         });
-        resetSimulation();
+        parkCarts();
+        updateReadings();
       });
     });
 
@@ -433,18 +507,24 @@
         state.collided = false;
       }
       state.running = true;
+      lastTs = null;
     });
-    document.getElementById('resetBtn').addEventListener('click', resetSimulation);
+    document.getElementById('resetBtn').addEventListener('click', () => resetSimulation(true));
 
     window.addEventListener('resize', () => {
-      camera.aspect = container.offsetWidth / container.offsetHeight;
+      if (!camera || !renderer || !container.offsetHeight) return;
+      const w = container.offsetWidth;
+      const h = container.offsetHeight;
+      if (w <= 0 || h <= 0) return;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.offsetWidth, container.offsetHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
     });
 
     initThree();
     updateReadings();
-    setLanguage(currentLang);
+    setLanguage(currentLang, false);
   </script>
 
   <script src="practice_questions.js"></script>

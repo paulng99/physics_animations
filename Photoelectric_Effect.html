@@ -15,8 +15,20 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
-    #three-container { width: 100%; height: 420px; cursor: grab; border-radius: 12px; overflow: hidden; background: #0f172a; }
+    #three-container {
+      width: 100%;
+      height: 280px;
+      cursor: grab;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0f172a;
+      touch-action: none;
+    }
     #three-container:active { cursor: grabbing; }
+    @media (min-width: 640px) { #three-container { height: 360px; } }
+    @media (min-width: 1024px) { #three-container { height: 420px; } }
+    #graphCanvas { display: block; width: 100%; height: 220px; }
+    input[type=range] { min-height: 44px; }
   </style>
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 text-slate-800 antialiased">
@@ -25,6 +37,7 @@
       <a href="index.html" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-600"><span>←</span><span data-i18n="nav.back">Back</span></a>
       <div class="flex gap-2">
         <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium hover:bg-blue-100" data-lang="zh-hk">繁</button>
+        <button onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium hover:bg-blue-100" data-lang="zh-cn">简</button>
         <button onclick="setLanguage('en')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" data-lang="en">EN</button>
       </div>
     </div>
@@ -33,7 +46,7 @@
   <main class="max-w-7xl mx-auto px-4 py-8 space-y-6">
     <section class="bg-white/85 backdrop-blur rounded-2xl border border-slate-200 p-6 shadow-sm">
       <h1 class="text-2xl md:text-3xl font-bold" data-i18n="title">3D Photoelectric Effect</h1>
-      <p class="mt-2 text-slate-600" data-i18n="subtitle">Explore Einstein's photon model: \( hf = \phi + KE_{\max} \)</p>
+      <p class="mt-2 text-slate-600" data-i18n="subtitle" data-i18n-html>\( hf = \phi + KE_{\max} \)</p>
     </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sim-shell">
@@ -41,12 +54,12 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="flex justify-between items-center">
             <h2 class="font-semibold" data-i18n="controls.title">Controls</h2>
-            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:underline" data-i18n="btn.reset">Reset</button>
+            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:underline min-h-[44px]" data-i18n="btn.reset">Reset</button>
           </div>
-          <button id="toggleBtn" class="w-full px-4 py-2.5 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700" data-i18n="btn.start">Start Light</button>
+          <button id="toggleBtn" class="w-full px-4 py-2.5 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 min-h-[44px]" data-i18n="btn.start">Start Light</button>
           <div>
             <div class="flex justify-between text-sm mb-1"><span data-i18n="controls.freq">Frequency (×10¹⁴ Hz)</span><span id="freqVal" class="font-semibold text-amber-600">7.0</span></div>
-            <input id="freqSlider" type="range" min="3" max="12" value="7" step="0.1" class="w-full accent-amber-600" />
+            <input id="freqSlider" type="range" min="3" max="18" value="7" step="0.1" class="w-full accent-amber-600" />
             <div class="text-xs text-center mt-1"><span data-i18n="controls.wavelength">λ:</span> <span id="wavelengthVal" class="font-semibold text-blue-600">429 nm</span>
               <span id="colorChip" class="inline-block w-3 h-3 rounded-full ml-1 border border-slate-300 align-middle"></span></div>
           </div>
@@ -56,17 +69,17 @@
           </div>
           <div>
             <label class="block text-sm font-medium text-slate-600 mb-1" data-i18n="controls.metal">Metal</label>
-            <select id="metalSelect" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm">
-              <option value="cs">Caesium — φ = 2.1 eV</option>
-              <option value="na">Sodium — φ = 2.3 eV</option>
-              <option value="zn" selected>Zinc — φ = 4.3 eV</option>
-              <option value="cu">Copper — φ = 4.7 eV</option>
-              <option value="pt">Platinum — φ = 6.35 eV</option>
+            <select id="metalSelect" class="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm min-h-[44px]">
+              <option value="cs" data-i18n="metal.cs">Caesium — φ = 2.1 eV</option>
+              <option value="na" data-i18n="metal.na">Sodium — φ = 2.3 eV</option>
+              <option value="zn" selected data-i18n="metal.zn">Zinc — φ = 4.3 eV</option>
+              <option value="cu" data-i18n="metal.cu">Copper — φ = 4.7 eV</option>
+              <option value="pt" data-i18n="metal.pt">Platinum — φ = 6.35 eV</option>
             </select>
           </div>
           <div>
-            <div class="flex justify-between text-sm mb-1"><span data-i18n="controls.voltage">Stopping V</span><span id="voltageVal" class="font-semibold text-purple-600">0.0 V</span></div>
-            <input id="voltageSlider" type="range" min="-3" max="3" value="0" step="0.1" class="w-full accent-purple-600" />
+            <div class="flex justify-between text-sm mb-1"><span data-i18n="controls.voltage">Collector Voltage (V)</span><span id="voltageVal" class="font-semibold text-purple-600">0.0 V</span></div>
+            <input id="voltageSlider" type="range" min="-8" max="3" value="0" step="0.1" class="w-full accent-purple-600" />
           </div>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm text-sm space-y-2">
@@ -74,7 +87,7 @@
           <div class="flex justify-between"><span class="text-slate-500" data-i18n="readings.photonE">Photon E = hf</span><span id="readPhotonE" class="font-semibold text-amber-600">2.90 eV</span></div>
           <div class="flex justify-between"><span class="text-slate-500" data-i18n="readings.workfn">Work function φ</span><span id="readWorkFn" class="font-semibold text-slate-700">4.30 eV</span></div>
           <div class="flex justify-between"><span class="text-slate-500" data-i18n="readings.threshold">Threshold f₀</span><span id="readThresh" class="font-semibold text-red-600">—</span></div>
-          <div class="flex justify-between"><span class="text-slate-500" data-i18n="readings.kemax">KE<sub>max</sub></span><span id="readKE" class="font-semibold text-green-600">0 eV</span></div>
+          <div class="flex justify-between"><span class="text-slate-500" data-i18n="readings.kemax" data-i18n-html>KE<sub>max</sub></span><span id="readKE" class="font-semibold text-green-600">0 eV</span></div>
           <div class="flex justify-between"><span class="text-slate-500" data-i18n="readings.current">Photo-current</span><span id="readCurrent" class="font-semibold text-blue-600">0</span></div>
           <div id="statusMsg" class="mt-2 text-xs font-semibold text-red-600" data-i18n="status.below">Below threshold — no emission</div>
         </div>
@@ -87,9 +100,9 @@
             <span class="bg-black/50 text-green-400 px-3 py-1 rounded-full text-[10px] font-bold" data-i18n="legend.electron">Electrons</span>
             <span class="bg-black/50 text-slate-200 px-3 py-1 rounded-full text-[10px] font-bold" data-i18n="legend.metal">Metal plate</span>
           </div>
-          <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint">Drag • Wheel • Pinch</div>
+          <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none hidden sm:block" data-i18n="hint">Drag • Wheel • Pinch</div>
         </div>
-        <canvas id="graphCanvas" width="900" height="220" class="w-full rounded-xl border-2 border-slate-200 bg-white"></canvas>
+        <canvas id="graphCanvas" class="w-full rounded-xl border-2 border-slate-200 bg-white"></canvas>
       </section>
     </div>
   </main>
@@ -97,50 +110,89 @@
   <script>
     const H_EV = 4.135667696e-15; // eV·s
     const metals = { cs: { phi: 2.1 }, na: { phi: 2.3 }, zn: { phi: 4.3 }, cu: { phi: 4.7 }, pt: { phi: 6.35 } };
+    const CATHODE_X = -2.8;
+    const COLLECTOR_X = 4.0;
+    const GAP = COLLECTOR_X - CATHODE_X;
+    const SPEED_K = 5.4;
     const translations = {
       en: {
         'nav.back': 'Back', title: '3D Photoelectric Effect',
-        subtitle: "Explore Einstein's photon model: hf = φ + KEmax",
+        subtitle: "Explore Einstein's photon model: \\( hf = \\phi + KE_{\\max} \\)",
         'controls.title': 'Controls', 'btn.reset': 'Reset', 'btn.start': 'Start Light', 'btn.stop': 'Stop Light',
         'controls.freq': 'Frequency (×10¹⁴ Hz)', 'controls.wavelength': 'λ:', 'controls.intensity': 'Intensity',
-        'controls.metal': 'Metal', 'controls.voltage': 'Stopping V',
+        'controls.metal': 'Metal', 'controls.voltage': 'Collector Voltage (V)',
+        'metal.cs': 'Caesium — φ = 2.1 eV', 'metal.na': 'Sodium — φ = 2.3 eV', 'metal.zn': 'Zinc — φ = 4.3 eV',
+        'metal.cu': 'Copper — φ = 4.7 eV', 'metal.pt': 'Platinum — φ = 6.35 eV',
         'readings.title': 'Live Data', 'readings.photonE': 'Photon E = hf', 'readings.workfn': 'Work function φ',
-        'readings.threshold': 'Threshold f₀', 'readings.kemax': 'KEmax', 'readings.current': 'Photo-current',
+        'readings.threshold': 'Threshold f₀', 'readings.kemax': 'KE<sub>max</sub>', 'readings.current': 'Photo-current',
         'status.below': 'Below threshold — no emission', 'status.above': 'Electrons emitted', 'status.stopped': 'Stopped by voltage',
-        'legend.photon': 'Photons', 'legend.electron': 'Electrons', 'legend.metal': 'Metal plate', hint: 'Drag • Wheel • Pinch'
+        'legend.photon': 'Photons', 'legend.electron': 'Electrons', 'legend.metal': 'Metal plate', hint: 'Drag • Wheel • Pinch',
+        'graph.f': 'f (×10¹⁴ Hz)', 'graph.ke': 'KE (eV)'
       },
-      zh: {
+      'zh-hk': {
         'nav.back': '返回', title: '3D 光電效應',
-        subtitle: '探索愛因斯坦光子模型：hf = φ + KEmax',
+        subtitle: '探索愛因斯坦光子模型：\\( hf = \\phi + KE_{\\max} \\)',
         'controls.title': '控制', 'btn.reset': '重設', 'btn.start': '開啟光源', 'btn.stop': '關閉光源',
         'controls.freq': '頻率 (×10¹⁴ Hz)', 'controls.wavelength': 'λ：', 'controls.intensity': '強度',
-        'controls.metal': '金屬', 'controls.voltage': '遏止電壓',
+        'controls.metal': '金屬', 'controls.voltage': '收集極電壓 (V)',
+        'metal.cs': '銫 — φ = 2.1 eV', 'metal.na': '鈉 — φ = 2.3 eV', 'metal.zn': '鋅 — φ = 4.3 eV',
+        'metal.cu': '銅 — φ = 4.7 eV', 'metal.pt': '鉑 — φ = 6.35 eV',
         'readings.title': '即時數據', 'readings.photonE': '光子能量 E = hf', 'readings.workfn': '功函數 φ',
-        'readings.threshold': '閾值頻率 f₀', 'readings.kemax': 'KEmax', 'readings.current': '光電流',
+        'readings.threshold': '閾值頻率 f₀', 'readings.kemax': 'KE<sub>max</sub>', 'readings.current': '光電流',
         'status.below': '低於閾值 — 無發射', 'status.above': '電子已發射', 'status.stopped': '被電壓遏止',
-        'legend.photon': '光子', 'legend.electron': '電子', 'legend.metal': '金屬板', hint: '拖曳 • 滾輪 • 雙指縮放'
+        'legend.photon': '光子', 'legend.electron': '電子', 'legend.metal': '金屬板', hint: '拖曳 • 滾輪 • 雙指縮放',
+        'graph.f': 'f (×10¹⁴ Hz)', 'graph.ke': 'KE (eV)'
+      },
+      'zh-cn': {
+        'nav.back': '返回', title: '3D 光电效应',
+        subtitle: '探索爱因斯坦光子模型：\\( hf = \\phi + KE_{\\max} \\)',
+        'controls.title': '控制', 'btn.reset': '重置', 'btn.start': '开启光源', 'btn.stop': '关闭光源',
+        'controls.freq': '频率 (×10¹⁴ Hz)', 'controls.wavelength': 'λ：', 'controls.intensity': '强度',
+        'controls.metal': '金属', 'controls.voltage': '收集极电压 (V)',
+        'metal.cs': '铯 — φ = 2.1 eV', 'metal.na': '钠 — φ = 2.3 eV', 'metal.zn': '锌 — φ = 4.3 eV',
+        'metal.cu': '铜 — φ = 4.7 eV', 'metal.pt': '铂 — φ = 6.35 eV',
+        'readings.title': '实时数据', 'readings.photonE': '光子能量 E = hf', 'readings.workfn': '功函数 φ',
+        'readings.threshold': '阈值频率 f₀', 'readings.kemax': 'KE<sub>max</sub>', 'readings.current': '光电流',
+        'status.below': '低于阈值 — 无发射', 'status.above': '电子已发射', 'status.stopped': '被电压遏止',
+        'legend.photon': '光子', 'legend.electron': '电子', 'legend.metal': '金属板', hint: '拖曳 • 滚轮 • 双指缩放',
+        'graph.f': 'f (×10¹⁴ Hz)', 'graph.ke': 'KE (eV)'
       }
     };
     if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
-    let currentLang = window.PhysicsI18n ? PhysicsI18n.get() : ((localStorage.getItem('preferred_language') === 'zh-hk' || localStorage.getItem('preferred_language') === 'zh') ? 'zh-hk' : 'en');
+    let currentLang = window.PhysicsI18n ? PhysicsI18n.get() : 'en';
     const state = { lightOn: false, freq: 7, intensity: 5, voltage: 0, metal: 'zn' };
     const container = document.getElementById('three-container');
     let scene, camera, renderer, plate, collector, beamLight, photons = [], electrons = [];
+    let photonGeo, photonMat, electronGeo, electronMat;
     let camTheta = 0.55, camPhi = 1.1, camRadius = 16;
     const defaultCam = { theta: 0.55, phi: 1.1, radius: 16 };
     let isCameraDrag = false, startCamX, startCamY;
+    let lastTs = null, rafId = null;
+    let graphDirty = true;
 
-    function t(k) { return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[k] : translations[currentLang]?.[k]) ?? translations.en?.[k] ?? k; }
-    function setLanguage(lang) {
-      currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
+    function t(k) {
+      const bundle = window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang) : (translations[currentLang] || translations.en || {});
+      if (bundle && bundle[k] !== undefined) return bundle[k];
+      return (translations.en && translations.en[k] !== undefined) ? translations.en[k] : k;
+    }
+    function setLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      document.documentElement.lang = window.PhysicsI18n
+        ? PhysicsI18n.htmlLang(currentLang)
+        : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('[data-i18n]').forEach(el => {
-        const k = el.getAttribute('data-i18n');
-        const _bundle = window.PhysicsI18n ? PhysicsI18n.resolve(translations, lang) : (translations[lang] || {});
-        if (_bundle[k]) el.textContent = _bundle[k];
+        const val = t(el.getAttribute('data-i18n'));
+        if (el.hasAttribute('data-i18n-html')) el.innerHTML = val;
+        else el.textContent = val;
       });
       document.querySelectorAll('.lang-btn').forEach(btn => {
-        const a = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang); btn.classList.toggle('bg-blue-600', a); btn.classList.toggle('text-white', a);
+        const a = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
+        btn.classList.toggle('bg-blue-600', a); btn.classList.toggle('text-white', a);
+        btn.classList.toggle('bg-slate-100', !a); btn.classList.toggle('text-slate-700', !a);
       });
+      document.getElementById('toggleBtn').textContent = state.lightOn ? t('btn.stop') : t('btn.start');
+      graphDirty = true;
       updateReadings();
       if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
     }
@@ -150,9 +202,23 @@
     function keMax() { return Math.max(0, photonEnergy() - getPhi()); }
     function canEmit() { return photonEnergy() >= getPhi(); }
     function freqToColor(f) {
-      // map 3–12 ×10^14 Hz roughly to visible-ish palette
-      const t = (f - 3) / 9;
-      return new THREE.Color().setHSL(0.75 - t * 0.7, 0.9, 0.55);
+      // Visible ~4.0–7.5 ×10^14 Hz: red (H=0) → violet (H=0.75). IR/UV cues outside.
+      if (typeof THREE === 'undefined') return { getHexString: () => 'b45309' };
+      if (f < 4.0) return new THREE.Color().setHSL(0.0, 0.85, 0.28);
+      if (f > 7.5) {
+        const u = Math.min(1, (f - 7.5) / 10.5);
+        return new THREE.Color().setHSL(0.78, 0.65, 0.70 - u * 0.18);
+      }
+      const u = (f - 4.0) / 3.5;
+      return new THREE.Color().setHSL(u * 0.75, 0.9, 0.55);
+    }
+    function photoCurrent() {
+      if (!state.lightOn || !canEmit()) return 0;
+      const I0 = state.intensity * 0.8; // saturation depends on intensity, not KE_max
+      const ke = keMax();
+      if (state.voltage >= 0) return I0;
+      if (ke <= 1e-9 || state.voltage <= -ke) return 0;
+      return I0 * (1 + state.voltage / ke);
     }
 
     function updateReadings() {
@@ -162,45 +228,76 @@
       document.getElementById('intensityVal').textContent = state.intensity;
       document.getElementById('voltageVal').textContent = state.voltage.toFixed(1) + ' V';
       document.getElementById('wavelengthVal').textContent = lambda.toFixed(0) + ' nm';
-      document.getElementById('colorChip').style.background = '#' + freqToColor(state.freq).getHexString();
+      const chip = freqToColor(state.freq);
+      document.getElementById('colorChip').style.background = '#' + chip.getHexString();
       document.getElementById('readPhotonE').textContent = E.toFixed(2) + ' eV';
       document.getElementById('readWorkFn').textContent = phi.toFixed(2) + ' eV';
       document.getElementById('readThresh').textContent = f0.toFixed(2) + ' ×10¹⁴ Hz';
       document.getElementById('readKE').textContent = ke.toFixed(2) + ' eV';
-      const stopped = state.voltage < 0 && Math.abs(state.voltage) >= ke;
-      let current = 0;
-      if (state.lightOn && canEmit() && !stopped) current = state.intensity * (0.4 + ke * 0.15);
-      document.getElementById('readCurrent').textContent = current.toFixed(2);
+      document.getElementById('readCurrent').textContent = photoCurrent().toFixed(2);
+      const stopped = canEmit() && state.voltage <= -ke && ke > 0;
       const msg = document.getElementById('statusMsg');
       if (!canEmit()) { msg.textContent = t('status.below'); msg.className = 'mt-2 text-xs font-semibold text-red-600'; }
       else if (stopped) { msg.textContent = t('status.stopped'); msg.className = 'mt-2 text-xs font-semibold text-purple-600'; }
       else { msg.textContent = t('status.above'); msg.className = 'mt-2 text-xs font-semibold text-green-600'; }
+      graphDirty = true;
       drawGraph();
     }
 
-    function drawGraph() {
+    function fitGraphCanvas() {
       const c = document.getElementById('graphCanvas');
       const ctx = c.getContext('2d');
-      const W = c.width, H = c.height, pad = 40;
+      const rect = c.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = Math.max(1, Math.round(rect.width));
+      const cssH = Math.max(1, Math.round(rect.height));
+      if (cssW <= 0 || cssH <= 0) return null;
+      const targetW = Math.round(cssW * dpr);
+      const targetH = Math.round(cssH * dpr);
+      if (c.width !== targetW || c.height !== targetH) {
+        c.width = targetW;
+        c.height = targetH;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, W: cssW, H: cssH };
+    }
+
+    function drawGraph() {
+      const fit = fitGraphCanvas();
+      if (!fit) return;
+      const { ctx, W, H } = fit;
+      const pad = 40;
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
       const phi = getPhi(), f0 = phi / H_EV / 1e14;
-      const fMin = 0, fMax = 13, keMaxY = 4;
+      const fMin = 0, fMax = 18, keMaxY = 6;
       const fx = f => pad + (f - fMin) / (fMax - fMin) * (W - 2 * pad);
-      const fy = ke => H - pad - (ke + phi) / (keMaxY + phi) * (H - 2 * pad);
-      ctx.strokeStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(pad, pad); ctx.lineTo(pad, H - pad); ctx.lineTo(W - pad, H - pad); ctx.stroke();
+      const fy = ke => H - pad - (ke / keMaxY) * (H - 2 * pad);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(pad, pad); ctx.lineTo(pad, H - pad); ctx.lineTo(W - pad, H - pad); ctx.stroke();
+      // Dashed extrapolation of KE = hf − φ down to −φ
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = '#93c5fd'; ctx.beginPath();
+      ctx.moveTo(fx(0), fy(Math.max(-phi, -keMaxY * 0.15)));
+      ctx.lineTo(fx(Math.min(f0, fMax)), fy(0));
+      ctx.stroke();
+      ctx.restore();
       ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 2; ctx.beginPath();
-      ctx.moveTo(fx(f0), fy(0));
-      ctx.lineTo(fx(12), fy(H_EV * 12e14 - phi));
+      const fStart = Math.max(f0, fMin);
+      ctx.moveTo(fx(fStart), fy(0));
+      ctx.lineTo(fx(fMax), fy(Math.max(0, H_EV * fMax * 1e14 - phi)));
       ctx.stroke();
       ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.arc(fx(state.freq), fy(keMax()), 6, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#334155'; ctx.font = '12px Inter';
-      ctx.fillText('f (×10¹⁴ Hz)', W - pad - 80, H - 12);
-      ctx.fillText('KE (eV)', 8, 20);
-      ctx.fillText('f₀', fx(f0) - 8, H - pad + 16);
+      ctx.fillText(t('graph.f'), Math.max(8, W - pad - 96), H - 12);
+      ctx.fillText(t('graph.ke'), 8, 20);
+      ctx.fillText('f₀', fx(Math.min(f0, fMax)) - 8, H - pad + 16);
+      graphDirty = false;
     }
 
     function updateCameraFromSpherical() {
+      if (!camera) return;
       camera.position.set(camRadius * Math.sin(camPhi) * Math.sin(camTheta), camRadius * Math.cos(camPhi), camRadius * Math.sin(camPhi) * Math.cos(camTheta));
       camera.lookAt(0, 0.5, 0);
     }
@@ -234,13 +331,25 @@
       container.addEventListener('touchend', () => { ltx = lty = ltd = null; });
     }
 
+    function clearParticles() {
+      photons.forEach(p => scene.remove(p.mesh));
+      electrons.forEach(e => scene.remove(e.mesh));
+      photons = []; electrons = [];
+    }
+
     function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0f172a);
-      camera = new THREE.PerspectiveCamera(45, container.offsetWidth / container.offsetHeight, 0.1, 200);
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 200);
       renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(container.offsetWidth, container.offsetHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
       container.appendChild(renderer.domElement);
       scene.add(new THREE.AmbientLight(0xffffff, 0.4));
       const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(4, 8, 5); scene.add(sun);
@@ -257,45 +366,72 @@
       const base = new THREE.Mesh(new THREE.BoxGeometry(14, 0.2, 5), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
       base.position.y = -1.4; scene.add(base);
 
-      setupCameraControls(); updateCameraFromSpherical(); animate();
+      photonGeo = new THREE.SphereGeometry(0.08, 6, 6);
+      photonMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+      electronGeo = new THREE.SphereGeometry(0.07, 8, 8);
+      electronMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x14532d, emissiveIntensity: 0.4 });
+
+      setupCameraControls(); updateCameraFromSpherical();
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+      rafId = requestAnimationFrame(animate);
+      return true;
     }
 
-    function animate() {
-      requestAnimationFrame(animate);
+    function remainingKE(electron) {
+      const frac = (electron.mesh.position.x - CATHODE_X) / GAP;
+      return electron.ke + state.voltage * frac;
+    }
+
+    function animate(ts) {
+      rafId = requestAnimationFrame(animate);
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (!renderer || !scene || !camera) return;
+
       const col = freqToColor(state.freq);
       beamLight.color.copy(col);
+      photonMat.color.copy(col);
       beamLight.intensity = state.lightOn ? 0.8 + state.intensity * 0.15 : 0;
 
-      if (state.lightOn && Math.random() < state.intensity * 0.08) {
-        const p = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color: col }));
+      if (state.lightOn && Math.random() < state.intensity * 4.8 * dt) {
+        const p = new THREE.Mesh(photonGeo, photonMat);
         p.position.set(-6.5, 1.5 + (Math.random() - 0.5), (Math.random() - 0.5) * 2);
         scene.add(p);
-        photons.push({ mesh: p, vel: new THREE.Vector3(0.12, -0.02 + Math.random() * 0.01, 0) });
+        photons.push({ mesh: p, vel: new THREE.Vector3(7.2, -1.2 + Math.random() * 0.6, 0) });
       }
 
       for (let i = photons.length - 1; i >= 0; i--) {
         const p = photons[i];
-        p.mesh.position.add(p.vel);
+        p.mesh.position.addScaledVector(p.vel, dt);
         if (p.mesh.position.x >= -3.2) {
           scene.remove(p.mesh); photons.splice(i, 1);
-          const stopped = state.voltage < 0 && Math.abs(state.voltage) >= keMax();
-          if (canEmit() && !stopped) {
-            const e = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x14532d, emissiveIntensity: 0.4 }));
-            e.position.set(-2.8, p.mesh.position.y, p.mesh.position.z);
+          if (canEmit()) {
+            const e = new THREE.Mesh(electronGeo, electronMat);
+            e.position.set(CATHODE_X, p.mesh.position.y, p.mesh.position.z);
             scene.add(e);
-            const speed = 0.04 + keMax() * 0.025;
-            electrons.push({ mesh: e, vel: new THREE.Vector3(speed, (Math.random() - 0.5) * 0.02, (Math.random() - 0.5) * 0.02) });
+            const ke = Math.max(0.05, keMax() * (0.25 + 0.75 * Math.random()));
+            electrons.push({ mesh: e, ke, dir: 1 });
           }
         }
       }
 
       for (let i = electrons.length - 1; i >= 0; i--) {
         const e = electrons[i];
-        // Retarding field when V < 0
-        if (state.voltage < 0) e.vel.x -= 0.0015 * Math.abs(state.voltage);
-        else if (state.voltage > 0) e.vel.x += 0.0008 * state.voltage;
-        e.mesh.position.add(e.vel);
-        if (e.mesh.position.x > 4 || e.mesh.position.x < -4 || e.vel.x < 0 && e.mesh.position.x < -2.5) {
+        let keNow = remainingKE(e);
+        // Negative collector voltage: reverse at KE = 0 and snap to the turning
+        // plane so the return trip can rebuild speed. A zero-KE stall otherwise
+        // leaves sqrt(KE) = 0 and the electron frozen in the gap.
+        if (e.dir > 0 && state.voltage < 0 && keNow <= 0) {
+          e.dir = -1;
+          const fracStop = Math.min(1, Math.max(0, e.ke / -state.voltage));
+          // Step just cathode-side of the turning plane so remaining KE is positive.
+          e.mesh.position.x = Math.max(CATHODE_X, CATHODE_X + fracStop * GAP - 0.04);
+          keNow = Math.max(0, remainingKE(e));
+        }
+        const speed = SPEED_K * Math.sqrt(Math.max(0, keNow));
+        e.mesh.position.x += e.dir * speed * dt;
+        if (e.mesh.position.x >= COLLECTOR_X || (e.dir < 0 && e.mesh.position.x <= CATHODE_X - 0.15) || e.mesh.position.x < -4.2) {
           scene.remove(e.mesh); electrons.splice(i, 1);
         }
       }
@@ -316,20 +452,28 @@
       document.getElementById('freqSlider').value = 7; document.getElementById('intensitySlider').value = 5;
       document.getElementById('voltageSlider').value = 0; document.getElementById('metalSelect').value = 'zn';
       document.getElementById('toggleBtn').textContent = t('btn.start');
-      photons.forEach(p => scene.remove(p.mesh)); electrons.forEach(e => scene.remove(e.mesh));
-      photons = []; electrons = [];
+      if (scene) clearParticles();
       camTheta = defaultCam.theta; camPhi = defaultCam.phi; camRadius = defaultCam.radius; updateCameraFromSpherical();
+      lastTs = null;
       updateReadings();
     });
-    window.addEventListener('resize', () => {
-      if (!camera) return;
-      camera.aspect = container.offsetWidth / container.offsetHeight;
-      camera.updateProjectionMatrix(); renderer.setSize(container.offsetWidth, container.offsetHeight);
-    });
+    function onResize() {
+      if (!camera || !renderer || !container) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+      graphDirty = true;
+      drawGraph();
+    }
+    window.addEventListener('resize', onResize);
 
-    setLanguage(currentLang);
-    updateReadings();
     initThree();
+    setLanguage(currentLang, false);
+    updateReadings();
   </script>
 
   <script src="practice_questions.js"></script>

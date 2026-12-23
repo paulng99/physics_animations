@@ -37,7 +37,8 @@
     mechanics: { href: 'index.html#mechanics', en: '← Back to Mechanics', 'zh-hk': '← 返回力學', 'zh-cn': '← 返回力学' },
     electricity: { href: 'index.html#electricity', en: '← Back to Electromagnetism', 'zh-hk': '← 返回電磁學', 'zh-cn': '← 返回电磁学' },
     atomic: { href: 'index.html#atomic', en: '← Back to Atomic Physics', 'zh-hk': '← 返回原子物理', 'zh-cn': '← 返回原子物理' },
-    energy: { href: 'index.html#energy', en: '← Back to Energy Topics', 'zh-hk': '← 返回能量專題', 'zh-cn': '← 返回能量专题' }
+    energy: { href: 'index.html#energy', en: '← Back to Energy Topics', 'zh-hk': '← 返回能量專題', 'zh-cn': '← 返回能量专题' },
+    astronomy: { href: 'index.html#astronomy', en: '← Back to Astronomy', 'zh-hk': '← 返回天文學', 'zh-cn': '← 返回天文学' }
   };
 
   var FILE_TOPIC = {
@@ -67,7 +68,7 @@
     'Ripple_Tank.html': 'waves',
     'Doppler_Effect.html': 'waves',
     'Beats.html': 'waves',
-    'Refraction_Critical_Angle_TIR.html': 'electricity',
+    'Refraction_Critical_Angle_TIR.html': 'optics',
     'Magnetic_Field_Visualizer.html': 'electricity',
     'Magnetic_Effect_Current.html': 'electricity',
     'Force_on_Conductor.html': 'electricity',
@@ -89,7 +90,8 @@
     'Radioactive_Source_Range_and_Penetration.html': 'atomic',
     'Radioactive_Decay_Half_Life.html': 'atomic',
     'Random_Nature_Radioactive_Decay.html': 'atomic',
-    'Nuclear_Fission_Chain_Reaction.html': 'atomic'
+    'Nuclear_Fission_Chain_Reaction.html': 'atomic',
+    'Stellar_Evolution_HR_Diagram.html': 'astronomy'
   };
 
   var state = {
