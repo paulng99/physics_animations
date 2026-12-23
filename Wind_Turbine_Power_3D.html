@@ -41,6 +41,7 @@
             appearance: none;
             width: 100%;
             height: 8px;
+            min-height: 44px;
             border-radius: 4px;
             background: #d1d5db;
             outline: none;
@@ -76,6 +77,7 @@
                 <button id="explain-btn" class="px-3 py-2 min-h-[44px] rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 hover:-translate-y-0.5 transition-all shadow-sm" data-i18n="modal.open">Explain</button>
                 <div class="flex gap-1 bg-slate-100 p-1 rounded-lg">
                     <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-2 rounded-md text-xs font-medium transition hover:bg-white" data-lang="zh-hk">繁</button>
+                    <button onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-2 rounded-md text-xs font-medium transition hover:bg-white" data-lang="zh-cn">简</button>
                     <button onclick="setLanguage('en')" class="lang-btn px-3 py-2 rounded-md text-xs font-medium transition hover:bg-white bg-white shadow-sm text-blue-600" data-lang="en">EN</button>
                 </div>
             </div>
@@ -94,9 +96,12 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sim-shell">
             <div class="sim-controls lg:col-span-4 space-y-6">
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-5">
-                    <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+                    <div class="flex justify-between items-center pb-4 border-b border-slate-100 gap-2">
                         <h3 class="font-bold text-slate-800" data-i18n="controls.title">Parameters</h3>
-                        <button id="reset-btn" class="px-3 py-2 min-h-[44px] rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-red-50 hover:text-red-600 transition-all" data-i18n="controls.reset">Reset</button>
+                        <div class="flex items-center gap-2">
+                            <button id="pause-btn" class="px-3 py-2 min-h-[44px] rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-all" data-i18n="controls.pause">Pause</button>
+                            <button id="reset-btn" class="px-3 py-2 min-h-[44px] rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-red-50 hover:text-red-600 transition-all" data-i18n="controls.reset">Reset</button>
+                        </div>
                     </div>
 
                     <div>
@@ -189,17 +194,17 @@
                 <div class="relative">
                     <div id="three-container" data-gl-host></div>
                     <div class="absolute top-3 left-3 bg-slate-900/75 text-white text-xs font-semibold px-3 py-1 rounded-full pointer-events-none" data-i18n="three.title">3D wind farm</div>
-                    <div class="absolute bottom-3 right-3 bg-slate-900/80 backdrop-blur text-white px-5 py-3 rounded-full text-sm pointer-events-none" data-i18n="three.hint">Drag to rotate • pinch / scroll to zoom</div>
-                    <div class="absolute bottom-3 left-3 flex flex-wrap gap-2 text-[11px] pointer-events-none">
+                    <div class="absolute top-3 right-3 bg-slate-900/80 backdrop-blur text-white px-3 py-1.5 sm:px-5 sm:py-3 rounded-full text-[10px] sm:text-sm pointer-events-none max-w-[58%] text-right" data-i18n="three.hint">Drag to rotate • pinch / scroll to zoom</div>
+                    <div class="absolute bottom-3 left-3 flex flex-wrap gap-2 text-[11px] pointer-events-none max-w-[92%]">
                         <span class="bg-white/90 text-green-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.wind">Wind velocity $v$</span>
                         <span class="bg-white/90 text-blue-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.area">Swept area $A$</span>
                         <span class="bg-white/90 text-amber-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.power">Electrical output</span>
                     </div>
                 </div>
 
-                <div class="bg-white p-4 rounded-xl border border-slate-200 h-72 relative">
-                    <h3 class="text-sm font-bold text-slate-500 absolute top-4 left-4 z-10" data-i18n="graph.title">Power against wind speed (cubic law)</h3>
-                    <canvas id="graph-canvas" class="w-full h-full"></canvas>
+                <div class="bg-white p-4 rounded-xl border border-slate-200">
+                    <h3 class="text-sm font-bold text-slate-500 mb-2 leading-snug" data-i18n="graph.title">Power against wind speed (cubic law)</h3>
+                    <canvas id="graph-canvas" class="w-full h-56 sm:h-64 block"></canvas>
                 </div>
 
                 <div class="bg-blue-50 p-6 rounded-2xl border border-blue-100">
@@ -259,10 +264,13 @@
         const threeContainer = document.getElementById('three-container');
         const graphCanvas = document.getElementById('graph-canvas');
 
-        let scene, camera, renderer, clock;
+        let scene, camera, renderer;
         let tower, nacelle, rotor, sweptDisc, windArrow, windArrowLabel, cable, cablePulses = [], substation, glowLight;
         const streaks = [];
         let rotorOmega = 0;
+        let lastTs = null;
+        let rafId = null;
+        let running = true;
         let isCameraDrag = false, pinchDistance = null;
         const lastPointer = { x: 0, y: 0 };
         const defaultCamera = { radius: 26, theta: 1.0, phi: 1.28 };
@@ -313,15 +321,33 @@
         }
 
         function initThree() {
+            if (typeof THREE === 'undefined') {
+                if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+                return false;
+            }
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.checkThree && !PhysicsGlOverlay.checkThree()) return false;
+            try {
+                return initThreeScene();
+            } catch (err) {
+                if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError(err);
+                return false;
+            }
+        }
+
+        function initThreeScene() {
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0xe0f2fe);
             scene.fog = new THREE.Fog(0xe0f2fe, 45, 110);
-            clock = new THREE.Clock();
 
-            const w = Math.max(threeContainer.clientWidth, 320);
-            const h = Math.max(threeContainer.clientHeight, 240);
+            const w = Math.max(1, threeContainer.clientWidth);
+            const h = Math.max(1, threeContainer.clientHeight);
             camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 300);
-            renderer = new THREE.WebGLRenderer({ antialias: true });
+            try {
+                renderer = new THREE.WebGLRenderer({ antialias: true });
+            } catch (err) {
+                if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError(err);
+                return false;
+            }
             renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             renderer.setSize(w, h);
             renderer.shadowMap.enabled = true;
@@ -450,6 +476,8 @@
 
             attachCameraControls();
             resetCameraView();
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+            return true;
         }
 
         function respawnStreak(m, randomX = false) {
@@ -586,40 +614,61 @@
             document.getElementById('pdouble-val').textContent = fmtPower(d.pOut * 8);
 
             // 3D geometry
-            const H = towerHeight();
-            const R = rotorRadius();
-            tower.scale.set(1, H, 1);
-            nacelle.position.set(0, H, 0);
-            rotor.position.set(-0.85, H, 0);
-            rotor.children.forEach((holder) => { holder.children[0].scale.set(1, R, 1); });
-            sweptDisc.position.set(-0.86, H, 0);
-            sweptDisc.scale.set(R, R, 1);
+            if (tower && rotor && sweptDisc && windArrow && windArrowLabel && substation && glowLight) {
+                const H = towerHeight();
+                const R = rotorRadius();
+                tower.scale.set(1, H, 1);
+                nacelle.position.set(0, H, 0);
+                rotor.position.set(-0.85, H, 0);
+                rotor.children.forEach((holder) => { holder.children[0].scale.set(1, R, 1); });
+                sweptDisc.position.set(-0.86, H, 0);
+                sweptDisc.scale.set(R, R, 1);
 
-            // wind velocity arrow placed beside the rotor (towards the camera) so it stays legible
-            const arrowLen = 0.8 + state.v * 0.28;
-            const arrowZ = R + 1.6, arrowY = H * 0.6;
-            windArrow.position.set(-4 - arrowLen, arrowY, arrowZ);
-            windArrow.setLength(arrowLen, Math.min(0.9, 0.3 + arrowLen * 0.12), Math.min(0.5, 0.18 + arrowLen * 0.06));
-            windArrowLabel.position.set(-4 - arrowLen / 2, arrowY + 0.9, arrowZ);
+                // wind velocity arrow placed beside the rotor (towards the camera) so it stays legible
+                const showWind = state.v > 0;
+                windArrow.visible = showWind;
+                windArrowLabel.visible = showWind;
+                if (showWind) {
+                    const arrowLen = 0.8 + state.v * 0.28;
+                    const arrowZ = R + 1.6, arrowY = H * 0.6;
+                    windArrow.position.set(-4 - arrowLen, arrowY, arrowZ);
+                    windArrow.setLength(arrowLen, Math.min(0.9, 0.3 + arrowLen * 0.12), Math.min(0.5, 0.18 + arrowLen * 0.06));
+                    windArrowLabel.position.set(-4 - arrowLen / 2, arrowY + 0.9, arrowZ);
+                }
 
-            substation.material.emissiveIntensity = 0.1 + Math.min(1, d.pOut / 8e6) * 1.2;
-            glowLight.intensity = 0.2 + Math.min(1, d.pOut / 8e6) * 2.5;
+                substation.material.emissiveIntensity = 0.1 + Math.min(1, d.pOut / 8e6) * 1.2;
+                glowLight.intensity = 0.2 + Math.min(1, d.pOut / 8e6) * 2.5;
 
-            setCameraFromState();
+                setCameraFromState();
+            }
             drawGraph();
         }
 
         // ---------- graph ----------
+        function fitGraphCanvas(ctx) {
+            const rect = graphCanvas.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const cssW = Math.max(1, Math.round(rect.width));
+            const cssH = Math.max(1, Math.round(rect.height));
+            if (cssW <= 0 || cssH <= 0) return null;
+            const targetW = Math.round(cssW * dpr);
+            const targetH = Math.round(cssH * dpr);
+            if (graphCanvas.width !== targetW || graphCanvas.height !== targetH) {
+                graphCanvas.width = targetW;
+                graphCanvas.height = targetH;
+            }
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return { w: cssW, h: cssH, dpr };
+        }
+
         function drawGraph() {
             const ctx = graphCanvas.getContext('2d');
-            const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            const W = graphCanvas.clientWidth, Hh = graphCanvas.clientHeight;
-            if (!W || !Hh) return;
-            graphCanvas.width = W * dpr; graphCanvas.height = Hh * dpr;
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            const fitted = fitGraphCanvas(ctx);
+            if (!fitted) return;
+            const W = fitted.w, Hh = fitted.h;
             ctx.clearRect(0, 0, W, Hh);
 
-            const pad = { l: 58, r: 18, t: 34, b: 34 };
+            const pad = { l: 58, r: 18, t: 22, b: 34 };
             const gw = W - pad.l - pad.r, gh = Hh - pad.t - pad.b;
             const vMax = 25;
             const pMax = compute({ ...state, v: vMax }).pWind * 1.05;
@@ -697,49 +746,74 @@
         }
 
         // ---------- animation ----------
-        function animate() {
-            requestAnimationFrame(animate);
-            const dt = Math.min(clock.getDelta(), 0.05);
+        function animate(ts) {
+            rafId = requestAnimationFrame(animate);
+            if (!renderer || !scene || !camera || !rotor) return;
+            if (lastTs === null) { lastTs = ts; return; }
+            const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+            lastTs = ts;
             const d = compute();
             const R = rotorRadius();
             const H = towerHeight();
 
             // omega = (tip speed ratio) * v / r
             const targetOmega = state.r > 0 ? (TIP_SPEED_RATIO * state.v) / state.r : 0;
-            rotorOmega += (targetOmega - rotorOmega) * 0.05;
-            rotor.rotation.x -= rotorOmega * dt;
+            rotorOmega += (targetOmega - rotorOmega) * (1 - Math.exp(-3 * dt));
+            if (running) {
+                rotor.rotation.x -= rotorOmega * dt;
 
-            // wind streaks flow along +x; slow down in the wake behind the rotor
-            const speed = state.v * 0.32;
-            const len = 0.35 + state.v * 0.09;
-            streaks.forEach((m) => {
-                const inWake = m.position.x > -0.86 && Math.hypot(m.position.y - H, m.position.z) < R;
-                const factor = inWake ? 1 - 0.55 * (state.eta / 100) : 1;
-                m.position.x += speed * factor * dt;
-                m.scale.x = len * factor;
-                m.material.opacity = inWake ? 0.4 : 0.75;
-                if (m.position.x > 16) respawnStreak(m);
-            });
+                // wind streaks flow along +x; slow down in the wake behind the rotor
+                const speed = state.v * 0.32;
+                const len = 0.35 + state.v * 0.09;
+                streaks.forEach((m) => {
+                    const inWake = m.position.x > -0.86 && Math.hypot(m.position.y - H, m.position.z) < R;
+                    const factor = inWake ? 1 - 0.55 * (state.eta / 100) : 1;
+                    m.position.x += speed * factor * dt;
+                    m.scale.x = len * factor;
+                    m.material.opacity = inWake ? 0.4 : 0.75;
+                    m.visible = state.v > 0;
+                    if (m.position.x > 16) respawnStreak(m);
+                });
 
-            // electrical pulses along the cable: speed grows with output power
-            const pulseSpeed = 0.15 + Math.min(1.6, d.pOut / 3e6);
-            cablePulses.forEach((p) => {
-                p.userData.t = (p.userData.t + pulseSpeed * dt) % 1;
-                p.position.copy(cablePoint(p.userData.t));
-                p.visible = d.pOut > 0;
-            });
+                // electrical pulses along the cable: speed grows with output power
+                const pulseSpeed = 0.15 + Math.min(1.6, d.pOut / 3e6);
+                cablePulses.forEach((p) => {
+                    p.userData.t = (p.userData.t + pulseSpeed * dt) % 1;
+                    p.position.copy(cablePoint(p.userData.t));
+                    p.visible = d.pOut > 0;
+                });
+            }
 
             renderer.render(scene, camera);
         }
 
         function resizeThree() {
-            if (!renderer || !camera) return;
-            const w = Math.max(threeContainer.clientWidth, 320);
-            const h = Math.max(threeContainer.clientHeight, 240);
+            if (!renderer || !camera) {
+                drawGraph();
+                return;
+            }
+            const w = threeContainer.clientWidth;
+            const h = threeContainer.clientHeight;
+            if (w <= 0 || h <= 0) return;
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             renderer.setSize(w, h);
             camera.aspect = w / h;
             camera.updateProjectionMatrix();
             drawGraph();
+        }
+
+        function syncPauseButton() {
+            const btn = document.getElementById('pause-btn');
+            if (!btn) return;
+            const key = running ? 'controls.pause' : 'controls.resume';
+            btn.setAttribute('data-i18n', key);
+            btn.textContent = t(key);
+        }
+
+        function togglePause() {
+            running = !running;
+            lastTs = null;
+            syncPauseButton();
         }
 
         // ---------- i18n ----------
@@ -751,6 +825,8 @@
                 'page.description': 'The kinetic energy of the air passing through the rotor each second gives the wind power $P = \\tfrac12 \\rho A v^3$. Drag the wind-speed slider and watch the power grow with the <b>cube</b> of $v$; lengthen the blades to grow the swept area $A = \\pi r^2$.',
                 'controls.title': 'Parameters',
                 'controls.reset': 'Reset',
+                'controls.pause': 'Pause',
+                'controls.resume': 'Resume',
                 'controls.windSpeed': 'Wind speed ($v$)',
                 'controls.bladeLength': 'Blade length ($r$)',
                 'controls.density': 'Air density ($\\rho$)',
@@ -795,6 +871,8 @@
                 'page.description': '每秒通過轉子的空氣所帶的動能，就是風功率 $P = \\tfrac12 \\rho A v^3$。拖動風速滑桿，觀察功率如何隨 $v$ 的<b>三次方</b>增長；加長葉片則可增大掃掠面積 $A = \\pi r^2$。',
                 'controls.title': '參數',
                 'controls.reset': '重設',
+                'controls.pause': '暫停',
+                'controls.resume': '繼續',
                 'controls.windSpeed': '風速 ($v$)',
                 'controls.bladeLength': '葉片長度 ($r$)',
                 'controls.density': '空氣密度 ($\\rho$)',
@@ -831,40 +909,90 @@
                 'modal.open': '解釋',
                 'modal.title': '風能 — HKDSE 選修 3',
                 'modal.body': '<p>考慮一段橫截面積為 $A$（轉子掃掠面積）、以速率 $v$ 流動的空氣柱。每秒有長度 $v$ 的空氣柱通過轉子，故<b>每秒到達的質量</b>為 $\\rho A v$。</p><p>其每秒動能為 $\\tfrac12 (\\rho A v) v^2 = \\tfrac12 \\rho A v^3$，即風機可利用的<b>風功率</b>。</p><p><b>效率：</b>電功率輸出 $P_{\\text{out}} = \\eta \\cdot \\tfrac12 \\rho A v^3$。貝茲極限指出 $\\eta$ 不可能超過 $16/27 \\approx 59\\%$；商用風機約達 35–45%。</p><p><b>切入與切出風速：</b>實際風機在低於約 3 m s⁻¹ 時不會轉動，高於約 25 m s⁻¹ 時會剎停以免損毀，故三次方定律只在此範圍內適用。</p><p><b>顏色編碼：</b><span class="text-green-600 font-semibold">綠色</span>＝風速，<span class="text-blue-600 font-semibold">藍色</span>＝掃掠面積，<span class="text-amber-600 font-semibold">琥珀色</span>＝輸出的電能。</p>'
+            },
+            'zh-cn': {
+                'nav.back': '返回首页',
+                'page.tag': 'HKDSE • 选修部分 3：能量和能源的使用 • 风能',
+                'page.title': '风力发电机功率',
+                'page.description': '每秒通过转子的空气所带的动能，就是风功率 $P = \\tfrac12 \\rho A v^3$。拖动风速滑杆，观察功率如何随 $v$ 的<b>三次方</b>增长；加长叶片则可增大扫掠面积 $A = \\pi r^2$。',
+                'controls.title': '参数',
+                'controls.reset': '重设',
+                'controls.pause': '暂停',
+                'controls.resume': '继续',
+                'controls.windSpeed': '风速 ($v$)',
+                'controls.bladeLength': '叶片长度 ($r$)',
+                'controls.density': '空气密度 ($\\rho$)',
+                'controls.efficiency': '发电机效率 ($\\eta$)',
+                'controls.efficiency_hint': '贝兹极限：任何风力机最多只能提取风动能的 59%。',
+                'controls.presets': '预设情境',
+                'controls.presetBreeze': '微风',
+                'controls.presetStrong': '强风',
+                'controls.presetOffshore': '海上巨型风机',
+                'controls.presetDouble': '风速加倍',
+                'data.title': '实时读数',
+                'data.area': '扫掠面积 $A = \\pi r^2$',
+                'data.massFlow': '每秒空气质量 $\\rho A v$',
+                'data.windPower': '风功率 $\\tfrac12 \\rho A v^3$',
+                'data.outputPower': '电功率输出 $\\eta P$',
+                'data.energyDay': '24 小时发电量',
+                'data.doubleV': '若 $v$ 加倍（$\\times 8$）',
+                'formula.title': 'HKDSE 公式',
+                'formula.rho': '空气密度 (kg m⁻³)',
+                'formula.A': '叶片扫掠面积 $\\pi r^2$ (m²)',
+                'formula.v': '风速 (m s⁻¹)',
+                'formula.note': '推导：每秒到达的空气质量 $= \\rho A v$；其每秒动能 $= \\tfrac12(\\rho A v)v^2$。',
+                'three.title': '3D 风场',
+                'three.hint': '拖曳旋转 • 双指／滚轮缩放',
+                'legend.wind': '风速 $v$',
+                'legend.area': '扫掠面积 $A$',
+                'legend.power': '电能输出',
+                'graph.title': '功率与风速关系（三次方定律）',
+                'graph.x': 'v (m/s)',
+                'graph.windPower': '风功率 ½ρAv³',
+                'graph.outputPower': '电功率输出 ηP',
+                'ai.title': '物理说明',
+                'ai.desc': '由于 $P \\propto v^3$，平均风速加倍的选址可提供<b>八倍</b>功率——这正是风机多建于山脊及海上的原因。由于 $P \\propto r^2$，叶片加倍可得四倍功率，解释了风机愈造愈大的趋势。实际风机只能提取风动能的一部分 $\\eta$（贝兹极限约 59%），因为空气必须保持流动才能离开转子。',
+                'modal.open': '解释',
+                'modal.title': '风能 — HKDSE 选修 3',
+                'modal.body': '<p>考虑一段横截面积为 $A$（转子扫掠面积）、以速率 $v$ 流动的空气柱。每秒有长度 $v$ 的空气柱通过转子，故<b>每秒到达的质量</b>为 $\\rho A v$。</p><p>其每秒动能 $\\tfrac12 (\\rho A v) v^2 = \\tfrac12 \\rho A v^3$，即风机可利用的<b>风功率</b>。</p><p><b>效率：</b>电功率输出 $P_{\\text{out}} = \\eta \\cdot \\tfrac12 \\rho A v^3$。贝兹极限指出 $\\eta$ 不可能超过 $16/27 \\approx 59\\%$；商用风机约达 35–45%。</p><p><b>切入与切出风速：</b>实际风机在低于约 3 m s⁻¹ 时不会转动，高于约 25 m s⁻¹ 时会刹停以免损毁，故三次方定律只在此范围内适用。</p><p><b>颜色编码：</b><span class="text-green-600 font-semibold">绿色</span>＝风速，<span class="text-blue-600 font-semibold">蓝色</span>＝扫掠面积，<span class="text-amber-600 font-semibold">琥珀色</span>＝输出的电能。</p>'
             }
         };
+        if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
 
-        let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : (localStorage.getItem('preferred_language') || 'en'));
-    if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
-        if (currentLang === 'zh' || currentLang === 'cn' || currentLang === 'zh-TW' || currentLang === 'zh-CN') {
-            currentLang = 'zh-hk';
-        }
+        let currentLang = window.PhysicsI18n ? PhysicsI18n.get() : 'en';
 
         function t(key) {
-            return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[key] : translations[currentLang]?.[key]) ?? translations.en?.[key] ?? key;
+            const bundle = window.PhysicsI18n
+                ? PhysicsI18n.resolve(translations, currentLang)
+                : (translations[currentLang] || translations.en || {});
+            if (bundle && bundle[key] !== undefined) return bundle[key];
+            return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
         }
 
-        function setLanguage(lang) {
-            if (window.PhysicsI18n) lang = PhysicsI18n.normalize(lang);
-            currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
-            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+        function setLanguage(lang, persist = true) {
+            currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+            if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+            else if (persist) localStorage.setItem('preferred_language', currentLang);
+            document.documentElement.lang = window.PhysicsI18n
+                ? PhysicsI18n.htmlLang(currentLang)
+                : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
             document.querySelectorAll('[data-i18n]').forEach((el) => {
                 const key = el.getAttribute('data-i18n');
-                const val = translations[lang]?.[key];
+                const val = t(key);
                 if (!val) return;
-                if (key.includes('desc') || key.includes('body') || key.includes('note') || key.includes('hint')) {
+                if (key.includes('desc') || key.includes('body') || key.includes('note') || key.includes('hint') || (typeof val === 'string' && val.includes('$'))) {
                     el.innerHTML = val;
                 } else {
                     el.textContent = val;
                 }
             });
             document.querySelectorAll('.lang-btn').forEach((btn) => {
-                const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+                const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
                 btn.classList.toggle('bg-white', active);
                 btn.classList.toggle('shadow-sm', active);
                 btn.classList.toggle('text-blue-600', active);
             });
+            syncPauseButton();
             drawGraph();
             if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
         }
@@ -885,11 +1013,16 @@
             readSliders();
             applyPreset({ v: Math.min(25, +(state.v * 2).toFixed(1)) });
         });
+        document.getElementById('pause-btn').addEventListener('click', togglePause);
         document.getElementById('reset-btn').addEventListener('click', () => {
             Object.assign(state, defaults);
+            running = true;
+            lastTs = null;
+            rotorOmega = 0;
             syncSliders();
-            resetCameraView();
+            if (camera) resetCameraView();
             updateSimulation();
+            syncPauseButton();
         });
 
         const modal = document.getElementById('explain-modal');
@@ -899,11 +1032,15 @@
 
         window.addEventListener('resize', resizeThree);
 
-        initThree();
+        setLanguage(currentLang, false);
+        const threeReady = initThree();
         syncSliders();
         updateSimulation();
-        setLanguage(currentLang === 'zh-hk' ? 'zh-hk' : 'en');
-        animate();
+        setLanguage(currentLang, false);
+        if (threeReady) {
+            lastTs = null;
+            rafId = requestAnimationFrame(animate);
+        }
     </script>
 
     <script src="practice_questions.js"></script>
