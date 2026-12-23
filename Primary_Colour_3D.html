@@ -21,14 +21,19 @@
 
         #three-container {
             width: 100%;
-            height: 500px;
+            height: 340px;
             background: #0f172a;
             cursor: move;
             border-radius: 1rem;
             overflow: hidden;
             box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06);
             position: relative;
+            touch-action: none;
         }
+        @media (min-width: 640px) {
+            #three-container { height: 500px; }
+        }
+        input[type="range"] { min-height: 44px; }
 
         input[type="range"] {
             -webkit-appearance: none;
@@ -110,7 +115,7 @@
         <header class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
             <h1 class="text-3xl font-bold text-slate-800 mb-2" data-i18n="page.title">3D Primary Colour Mixing (Additive)</h1>
             <p class="text-slate-600 max-w-3xl leading-relaxed" data-i18n="page.description">
-                Explore additive colour mixing with three coloured spotlights (Red, Green, Blue). Adjust their intensity and position to see how overlapping lights blend to form secondary colours and white light. Rotate the 3D scene to view from any angle.
+                Explore additive colour mixing with three coloured spotlights (Red, Green, Blue). Adjust their intensity and beam overlap to see how overlapping lights blend to form secondary colours and white light. Rotate the 3D scene to view from any angle.
             </p>
         </header>
 
@@ -173,6 +178,14 @@
                             <span id="val-spread" class="text-sm font-bold text-blue-600 font-mono">30°</span>
                         </div>
                         <input type="range" id="slider-spread" min="15" max="50" step="1" value="30" class="slider-blue">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between mb-2">
+                            <label class="text-sm font-medium text-slate-700" data-i18n="controls.overlap">Beam Overlap</label>
+                            <span id="val-overlap" class="text-sm font-bold text-blue-600 font-mono">3.2</span>
+                        </div>
+                        <input type="range" id="slider-overlap" min="0" max="7" step="0.1" value="3.2" class="slider-blue">
                     </div>
 
                     <!-- Presets -->
@@ -304,11 +317,11 @@
             <form onsubmit="submitFeedback(event)" class="space-y-4">
                 <div>
                     <label class="block text-xs font-bold text-slate-500 uppercase mb-1" data-i18n="feedback.email">Your Email</label>
-                    <input type="email" placeholder="name@example.com" required class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                    <input type="email" id="feedback-email" placeholder="name@example.com" required class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-500 uppercase mb-1" data-i18n="feedback.message">Message</label>
-                    <textarea placeholder="Tell us what you think..." rows="4" required class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"></textarea>
+                    <textarea id="feedback-message" placeholder="Tell us what you think..." rows="4" required class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"></textarea>
                 </div>
                 <div class="flex gap-3 pt-2">
                     <button type="submit" class="flex-1 bg-blue-600 text-white py-2.5 rounded-xl font-semibold hover:bg-blue-700 transition shadow-sm" data-i18n="feedback.send">Send Feedback</button>
@@ -324,7 +337,8 @@
             r: 100,
             g: 100,
             b: 100,
-            spread: 30
+            spread: 30,
+            overlap: 3.2
         };
 
         // --- Three.js Setup ---
@@ -338,20 +352,38 @@
 
         const container = document.getElementById('three-container');
 
+        function spotlightTarget(kind) {
+            const sep = state.overlap;
+            if (kind === 'r') return new THREE.Vector3(-sep, -5, sep * 0.35);
+            if (kind === 'g') return new THREE.Vector3(sep, -5, sep * 0.35);
+            return new THREE.Vector3(0, -5, -sep * 0.7);
+        }
+
+        function orientHousing(group, fromPos, target) {
+            group.position.copy(fromPos);
+            group.lookAt(target);
+        }
+
         function initThree() {
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.checkThree && !PhysicsGlOverlay.checkThree()) return;
+            if (typeof THREE === 'undefined') {
+                if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+                return;
+            }
+            try {
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x0a0a1a);
             scene.fog = new THREE.FogExp2(0x0a0a1a, 0.008);
 
-            camera = new THREE.PerspectiveCamera(50, container.offsetWidth / container.offsetHeight, 0.1, 1000);
+            const initW = Math.max(1, container.clientWidth);
+            const initH = Math.max(1, container.clientHeight);
+            camera = new THREE.PerspectiveCamera(50, initW / initH, 0.1, 1000);
             camera.position.set(0, 25, 45);
             camera.lookAt(0, 0, 0);
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
-            renderer.setSize(container.offsetWidth, container.offsetHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.setSize(initW, initH);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
             renderer.toneMappingExposure = 0.8;
             container.appendChild(renderer.domElement);
@@ -364,7 +396,12 @@
             createBeamCones();
 
             updateSimulation();
-            animate();
+            lastTs = null;
+            requestAnimationFrame(animate);
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+            } catch (err) {
+                if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError(err);
+            }
         }
 
         function createEnvironment() {
@@ -407,6 +444,7 @@
 
             // Lamp body
             const bodyGeom = new THREE.CylinderGeometry(1.2, 0.8, 2.5, 16);
+            bodyGeom.rotateX(Math.PI / 2);
             const bodyMat = new THREE.MeshStandardMaterial({
                 color: 0x333344,
                 roughness: 0.3,
@@ -423,8 +461,7 @@
                 opacity: 0.9
             });
             const lens = new THREE.Mesh(lensGeom, lensMat);
-            lens.position.y = -1.25;
-            lens.rotation.x = Math.PI / 2;
+            lens.position.z = 1.25;
             group.add(lens);
 
             // Halo ring
@@ -435,12 +472,10 @@
                 opacity: 0.5
             });
             const ring = new THREE.Mesh(ringGeom, ringMat);
-            ring.position.y = -1.2;
-            ring.rotation.x = Math.PI / 2;
+            ring.position.z = 1.2;
             group.add(ring);
 
             group.position.copy(position);
-            group.lookAt(0, -5, 0);
             scene.add(group);
             return { group, lens: lensMat };
         }
@@ -455,31 +490,31 @@
             const posR = new THREE.Vector3(-lightSpread, lightHeight, 0);
             spotlightR = new THREE.SpotLight(0xff0000, intensity, 50, angle, 0.4, 1);
             spotlightR.position.copy(posR);
-            spotlightR.target.position.set(0, -5, 0);
-            spotlightR.castShadow = true;
+            spotlightR.target.position.copy(spotlightTarget('r'));
             scene.add(spotlightR);
             scene.add(spotlightR.target);
             spotlightHousingR = createSpotlightHousing(0xff0000, posR);
+            orientHousing(spotlightHousingR.group, posR, spotlightTarget('r'));
 
             // Green spotlight - top right
             const posG = new THREE.Vector3(lightSpread, lightHeight, 0);
             spotlightG = new THREE.SpotLight(0x00ff00, intensity, 50, angle, 0.4, 1);
             spotlightG.position.copy(posG);
-            spotlightG.target.position.set(0, -5, 0);
-            spotlightG.castShadow = true;
+            spotlightG.target.position.copy(spotlightTarget('g'));
             scene.add(spotlightG);
             scene.add(spotlightG.target);
             spotlightHousingG = createSpotlightHousing(0x00ff00, posG);
+            orientHousing(spotlightHousingG.group, posG, spotlightTarget('g'));
 
             // Blue spotlight - top center-back
             const posB = new THREE.Vector3(0, lightHeight, -lightSpread);
             spotlightB = new THREE.SpotLight(0x0000ff, intensity, 50, angle, 0.4, 1);
             spotlightB.position.copy(posB);
-            spotlightB.target.position.set(0, -5, 0);
-            spotlightB.castShadow = true;
+            spotlightB.target.position.copy(spotlightTarget('b'));
             scene.add(spotlightB);
             scene.add(spotlightB.target);
             spotlightHousingB = createSpotlightHousing(0x0000ff, posB);
+            orientHousing(spotlightHousingB.group, posB, spotlightTarget('b'));
 
             baseSpotPositions.r = posR.clone();
             baseSpotPositions.g = posG.clone();
@@ -496,19 +531,18 @@
                 blending: THREE.AdditiveBlending
             });
 
-            beamR = createBeamCone(0xff0000, spotlightR.position);
-            beamG = createBeamCone(0x00ff00, spotlightG.position);
-            beamB = createBeamCone(0x0000ff, spotlightB.position);
+            beamR = createBeamCone(0xff0000, spotlightR.position, spotlightTarget('r'));
+            beamG = createBeamCone(0x00ff00, spotlightG.position, spotlightTarget('g'));
+            beamB = createBeamCone(0x0000ff, spotlightB.position, spotlightTarget('b'));
         }
 
-        function createBeamCone(color, fromPos) {
+        function createBeamCone(color, fromPos, target) {
             const coneGroup = new THREE.Group();
-
-            const height = fromPos.distanceTo(new THREE.Vector3(0, -5, 0));
+            const height = fromPos.distanceTo(target);
             const radiusBottom = height * Math.tan(THREE.MathUtils.degToRad(state.spread));
 
             for (let i = 0; i < 3; i++) {
-                const geom = new THREE.CylinderGeometry(0.3, radiusBottom * (0.8 + i * 0.15), height, 32, 1, true);
+                const geom = new THREE.CylinderGeometry(0.3, radiusBottom * (0.8 + i * 0.15), height, 24, 1, true);
                 const mat = new THREE.MeshBasicMaterial({
                     color: color,
                     transparent: true,
@@ -521,38 +555,35 @@
                 coneGroup.add(mesh);
             }
 
-            coneGroup.position.set(
-                (fromPos.x + 0) / 2,
-                (fromPos.y + (-5)) / 2,
-                (fromPos.z + 0) / 2
-            );
-
-            const dir = new THREE.Vector3(0, -5, 0).sub(fromPos).normalize();
-            const up = new THREE.Vector3(0, 1, 0);
-            const quat = new THREE.Quaternion().setFromUnitVectors(up, dir);
-            coneGroup.quaternion.copy(quat);
-
+            coneGroup.userData.target = target.clone();
+            placeBeamCone(coneGroup, fromPos, target);
             scene.add(coneGroup);
             return coneGroup;
         }
 
-        function updateBeamCone(coneGroup, fromPos, intensity) {
-            const height = fromPos.distanceTo(new THREE.Vector3(0, -5, 0));
+        function placeBeamCone(coneGroup, fromPos, target) {
+            coneGroup.position.set(
+                (fromPos.x + target.x) / 2,
+                (fromPos.y + target.y) / 2,
+                (fromPos.z + target.z) / 2
+            );
+            const dir = target.clone().sub(fromPos).normalize();
+            const down = new THREE.Vector3(0, -1, 0);
+            const quat = new THREE.Quaternion().setFromUnitVectors(down, dir);
+            coneGroup.quaternion.copy(quat);
+        }
+
+        function updateBeamCone(coneGroup, fromPos, target, intensity) {
+            const height = fromPos.distanceTo(target);
             const radiusBottom = height * Math.tan(THREE.MathUtils.degToRad(state.spread));
-            const factor = intensity / 100;
+            const factor = Math.max(0.05, intensity / 100);
 
             coneGroup.children.forEach((mesh, i) => {
-                const geom = new THREE.CylinderGeometry(0.3 * factor, radiusBottom * (0.8 + i * 0.15), height, 32, 1, true);
                 mesh.geometry.dispose();
-                mesh.geometry = geom;
+                mesh.geometry = new THREE.CylinderGeometry(0.3 * factor, radiusBottom * (0.8 + i * 0.15), height, 24, 1, true);
                 mesh.material.opacity = (0.04 - i * 0.01) * factor;
             });
-
-            coneGroup.position.set(
-                (fromPos.x + 0) / 2,
-                (fromPos.y + (-5)) / 2,
-                (fromPos.z + 0) / 2
-            );
+            placeBeamCone(coneGroup, fromPos, target);
         }
 
         function updateSimulation() {
@@ -577,10 +608,19 @@
             spotlightHousingG.lens.opacity = 0.3 + 0.6 * gFactor;
             spotlightHousingB.lens.opacity = 0.3 + 0.6 * bFactor;
 
-            // Update beam cones
-            updateBeamCone(beamR, spotlightR.position, state.r);
-            updateBeamCone(beamG, spotlightG.position, state.g);
-            updateBeamCone(beamB, spotlightB.position, state.b);
+            const tR = spotlightTarget('r');
+            const tG = spotlightTarget('g');
+            const tB = spotlightTarget('b');
+            spotlightR.target.position.copy(tR);
+            spotlightG.target.position.copy(tG);
+            spotlightB.target.position.copy(tB);
+            if (spotlightHousingR) orientHousing(spotlightHousingR.group, spotlightR.position, tR);
+            if (spotlightHousingG) orientHousing(spotlightHousingG.group, spotlightG.position, tG);
+            if (spotlightHousingB) orientHousing(spotlightHousingB.group, spotlightB.position, tB);
+
+            updateBeamCone(beamR, spotlightR.position, tR, state.r);
+            updateBeamCone(beamG, spotlightG.position, tG, state.g);
+            updateBeamCone(beamB, spotlightB.position, tB, state.b);
 
             // Update UI data
             const rVal = Math.round(255 * rFactor);
@@ -600,6 +640,7 @@
         }
 
         let colourAnimT = 0;
+        let lastTs = null;
 
         function pulseBeam(beam, factor, phase) {
             if (!beam) return;
@@ -609,27 +650,16 @@
             });
         }
 
-        function animate() {
+        function animate(ts) {
             requestAnimationFrame(animate);
-            colourAnimT += 0.016;
-            if (spotlightR && baseSpotPositions.r) {
-                const bob = Math.sin(colourAnimT * 1.2) * 0.12;
-                spotlightR.position.y = baseSpotPositions.r.y + bob;
-                if (spotlightHousingR?.group) spotlightHousingR.group.position.y = spotlightR.position.y;
-                pulseBeam(beamR, state.r / 100, 0);
-            }
-            if (spotlightG && baseSpotPositions.g) {
-                const bob = Math.sin(colourAnimT * 1.2 + 2.1) * 0.12;
-                spotlightG.position.y = baseSpotPositions.g.y + bob;
-                if (spotlightHousingG?.group) spotlightHousingG.group.position.y = spotlightG.position.y;
-                pulseBeam(beamG, state.g / 100, 1.2);
-            }
-            if (spotlightB && baseSpotPositions.b) {
-                const bob = Math.sin(colourAnimT * 1.2 + 4.2) * 0.12;
-                spotlightB.position.y = baseSpotPositions.b.y + bob;
-                if (spotlightHousingB?.group) spotlightHousingB.group.position.y = spotlightB.position.y;
-                pulseBeam(beamB, state.b / 100, 2.4);
-            }
+            if (!renderer) return;
+            if (lastTs === null) { lastTs = ts; return; }
+            const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+            lastTs = ts;
+            colourAnimT += dt;
+            pulseBeam(beamR, state.r / 100, 0);
+            pulseBeam(beamG, state.g / 100, 1.2);
+            pulseBeam(beamB, state.b / 100, 2.4);
             renderer.render(scene, camera);
         }
 
@@ -673,7 +703,7 @@
             camera.position.y = radius * Math.cos(phi);
             camera.position.z = radius * Math.sin(phi) * Math.cos(theta);
             camera.lookAt(0, 0, 0);
-        });
+        }, { passive: false });
 
         // Touch support
         let lastTouchDist = null;
@@ -733,9 +763,14 @@
 
         // Resize handler
         window.addEventListener('resize', () => {
-            camera.aspect = container.offsetWidth / container.offsetHeight;
+            if (!camera || !renderer || !container) return;
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            if (w <= 0 || h <= 0) return;
+            camera.aspect = w / h;
             camera.updateProjectionMatrix();
-            renderer.setSize(container.offsetWidth, container.offsetHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h);
         });
 
         // --- Slider Handlers ---
@@ -759,17 +794,25 @@
             document.getElementById('val-spread').textContent = state.spread + '°';
             updateSimulation();
         });
+        document.getElementById('slider-overlap').addEventListener('input', (e) => {
+            state.overlap = parseFloat(e.target.value);
+            document.getElementById('val-overlap').textContent = state.overlap.toFixed(1);
+            updateSimulation();
+        });
 
         document.getElementById('reset-sim').addEventListener('click', () => {
-            state.r = 100; state.g = 100; state.b = 100; state.spread = 30;
+            state.r = 100; state.g = 100; state.b = 100; state.spread = 30; state.overlap = 3.2;
             document.getElementById('slider-r').value = 100;
             document.getElementById('slider-g').value = 100;
             document.getElementById('slider-b').value = 100;
             document.getElementById('slider-spread').value = 30;
+            document.getElementById('slider-overlap').value = 3.2;
             document.getElementById('val-r').textContent = '100%';
             document.getElementById('val-g').textContent = '100%';
             document.getElementById('val-b').textContent = '100%';
             document.getElementById('val-spread').textContent = '30°';
+            document.getElementById('val-overlap').textContent = '3.2';
+            lastTs = null;
             theta = 0;
             phi = Math.acos(25 / Math.sqrt(25 * 25 + 45 * 45));
             radius = Math.sqrt(25 * 25 + 45 * 45);
@@ -792,7 +835,6 @@
         }
 
         // --- Initialize ---
-        initThree();
 
         // --- Feedback ---
         function openFeedbackForm(e) { e.preventDefault(); document.getElementById('feedbackModal').classList.remove('hidden'); }
@@ -807,9 +849,9 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, message, page: 'Primary_Colour_3D' })
             }).then(r => {
-                if (r.ok) { alert('Thank you for your feedback!'); closeFeedbackForm(); form.reset(); }
-                else { alert('Error sending feedback. Please try again.'); }
-            }).catch(() => alert('Error sending feedback.'));
+                if (r.ok) { alert(t('feedback.thanks')); closeFeedbackForm(); form.reset(); }
+                else { alert(t('feedback.error')); }
+            }).catch(() => alert(t('feedback.errorShort')));
         }
 
         // --- Language System ---
@@ -817,13 +859,14 @@
             en: {
                 'nav.back': 'Back to Home',
                 'page.title': '3D Primary Colour Mixing (Additive)',
-                'page.description': 'Explore additive colour mixing with three coloured spotlights (Red, Green, Blue). Adjust their intensity and position to see how overlapping lights blend to form secondary colours and white light. Rotate the 3D scene to view from any angle.',
+                'page.description': 'Explore additive colour mixing with three coloured spotlights (Red, Green, Blue). Adjust their intensity and beam overlap to see how overlapping lights blend to form secondary colours and white light. Rotate the 3D scene to view from any angle.',
                 'controls.title': 'Light Intensity',
                 'controls.reset': 'Reset',
                 'controls.red': 'Red (R)',
                 'controls.green': 'Green (G)',
                 'controls.blue': 'Blue (B)',
                 'controls.spread': 'Beam Spread',
+                'controls.overlap': 'Beam Overlap',
                 'controls.presets': 'Quick Presets',
                 'preset.white': 'White (R+G+B)',
                 'preset.yellow': 'Yellow (R+G)',
@@ -850,18 +893,24 @@
                 'feedback.email': 'Your Email',
                 'feedback.message': 'Message',
                 'feedback.send': 'Send Feedback',
-                'feedback.cancel': 'Cancel'
+                'feedback.cancel': 'Cancel',
+                'feedback.placeholderEmail': 'name@example.com',
+                'feedback.placeholderMessage': 'Tell us what you think...',
+                'feedback.thanks': 'Thank you for your feedback!',
+                'feedback.error': 'Error sending feedback. Please try again.',
+                'feedback.errorShort': 'Error sending feedback.'
             },
             zh: {
                 'nav.back': '返回首頁',
                 'page.title': '3D 三原色混合（加色法）',
-                'page.description': '使用三盞彩色聚光燈（紅、綠、藍）探索加色法混色原理。調整它們的強度和位置，觀察重疊的光線如何混合形成間色和白光。旋轉 3D 場景從任意角度觀察。',
+                'page.description': '使用三盞彩色聚光燈（紅、綠、藍）探索加色法混色原理。調整它們的強度和光束重疊，觀察重疊的光線如何混合形成間色和白光。旋轉 3D 場景從任意角度觀察。',
                 'controls.title': '光線強度',
                 'controls.reset': '重設',
                 'controls.red': '紅色 (R)',
                 'controls.green': '綠色 (G)',
                 'controls.blue': '藍色 (B)',
                 'controls.spread': '光束散射',
+                'controls.overlap': '光束重疊',
                 'controls.presets': '快速預設',
                 'preset.white': '白色 (R+G+B)',
                 'preset.yellow': '黃色 (R+G)',
@@ -888,18 +937,24 @@
                 'feedback.email': '您的電子郵件',
                 'feedback.message': '訊息',
                 'feedback.send': '發送反饋',
-                'feedback.cancel': '取消'
+                'feedback.cancel': '取消',
+                'feedback.placeholderEmail': 'name@example.com',
+                'feedback.placeholderMessage': '告訴我們你的想法…',
+                'feedback.thanks': '感謝你的意見！',
+                'feedback.error': '傳送意見時發生錯誤，請再試一次。',
+                'feedback.errorShort': '傳送意見時發生錯誤。'
             },
             cn: {
                 'nav.back': '返回首页',
                 'page.title': '3D 三原色混合（加色法）',
-                'page.description': '使用三盏彩色聚光灯（红、绿、蓝）探索加色法混色原理。调整它们的强度和位置，观察重叠的光线如何混合形成间色和白光。旋转 3D 场景从任意角度观察。',
+                'page.description': '使用三盏彩色聚光灯（红、绿、蓝）探索加色法混色原理。调整它们的强度和光束重叠，观察重叠的光线如何混合形成间色和白光。旋转 3D 场景从任意角度观察。',
                 'controls.title': '光线强度',
                 'controls.reset': '重设',
                 'controls.red': '红色 (R)',
                 'controls.green': '绿色 (G)',
                 'controls.blue': '蓝色 (B)',
                 'controls.spread': '光束散射',
+                'controls.overlap': '光束重叠',
                 'controls.presets': '快速预设',
                 'preset.white': '白色 (R+G+B)',
                 'preset.yellow': '黄色 (R+G)',
@@ -926,23 +981,49 @@
                 'feedback.email': '您的电子邮件',
                 'feedback.message': '讯息',
                 'feedback.send': '发送反馈',
-                'feedback.cancel': '取消'
+                'feedback.cancel': '取消',
+                'feedback.placeholderEmail': 'name@example.com',
+                'feedback.placeholderMessage': '告诉我们你的想法…',
+                'feedback.thanks': '感谢你的意见！',
+                'feedback.error': '发送意见时发生错误，请再试一次。',
+                'feedback.errorShort': '发送意见时发生错误。'
             }
         };
+        if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
+        let currentLang = window.PhysicsI18n ? PhysicsI18n.get() : 'en';
 
-        function setLanguage(lang) {
-            (window.PhysicsI18n ? PhysicsI18n.set(lang) : localStorage.setItem('preferred_language', lang));
-            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-cn' || lang === 'cn' ? 'zh-CN' : lang === 'zh-hk' || lang === 'zh' ? 'zh-HK' : 'en');
-            
+        function t(key) {
+            const bundle = window.PhysicsI18n
+                ? PhysicsI18n.resolve(translations, currentLang)
+                : (translations[currentLang] || translations.en || {});
+            if (bundle && bundle[key] !== undefined) return bundle[key];
+            return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+        }
+
+        function setLanguage(lang, persist = true) {
+            currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+            if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+            else if (persist) localStorage.setItem('preferred_language', currentLang);
+            document.documentElement.lang = window.PhysicsI18n
+                ? PhysicsI18n.htmlLang(currentLang)
+                : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
+
             document.querySelectorAll('[data-i18n]').forEach(el => {
                 const key = el.getAttribute('data-i18n');
-                if (translations[lang] && translations[lang][key]) {
-                    el.textContent = translations[lang][key];
-                }
+                const val = t(key);
+                if (val) el.textContent = val;
             });
 
+            const email = document.getElementById('feedback-email');
+            const message = document.getElementById('feedback-message');
+            if (email) email.placeholder = t('feedback.placeholderEmail');
+            if (message) message.placeholder = t('feedback.placeholderMessage');
+
             document.querySelectorAll('.lang-btn').forEach(btn => {
-                if (btn.getAttribute('data-lang') === lang) {
+                const active = window.PhysicsI18n
+                    ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang)
+                    : btn.dataset.lang === currentLang;
+                if (active) {
                     btn.classList.add('bg-white', 'shadow-sm', 'text-blue-600');
                     btn.classList.remove('text-slate-600');
                 } else {
@@ -952,8 +1033,8 @@
             });
         }
 
-        const savedLang = localStorage.getItem('preferred_language') || 'en';
-        setLanguage(savedLang);
+        setLanguage(currentLang, false);
+        initThree();
     </script>
 
     <!-- Practice Questions Widget -->
