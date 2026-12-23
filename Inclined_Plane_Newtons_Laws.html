@@ -28,8 +28,9 @@
         <span data-i18n="back">Back to Topics</span>
       </a>
       <div class="flex items-center gap-2">
-        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" data-lang="en" onclick="updateLanguage('en')">EN</button>
-        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" data-lang="zh-hk" onclick="updateLanguage('zh-hk')">繁</button>
+        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white min-h-[44px]" data-lang="en" onclick="updateLanguage('en')">EN</button>
+        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100 min-h-[44px]" data-lang="zh-hk" onclick="updateLanguage('zh-hk')">繁</button>
+        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100 min-h-[44px]" data-lang="zh-cn" onclick="updateLanguage('zh-cn')">简</button>
       </div>
     </div>
   </header>
@@ -44,10 +45,10 @@
             Resolve all forces, verify acceleration from Newton's second law, and compare dynamic readings with exam-style derivation.
           </p>
           <div class="mt-4 flex flex-wrap gap-2 text-xs">
-            <span class="px-3 py-1.5 rounded-full bg-red-100 text-red-700 font-semibold">Force F</span>
-            <span class="px-3 py-1.5 rounded-full bg-green-100 text-green-700 font-semibold">Velocity v</span>
-            <span class="px-3 py-1.5 rounded-full bg-purple-100 text-purple-700 font-semibold">Acceleration a</span>
-            <span class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 font-semibold">Displacement s</span>
+            <span class="px-3 py-1.5 rounded-full bg-red-100 text-red-700 font-semibold" data-i18n="pill.force">Force F</span>
+            <span class="px-3 py-1.5 rounded-full bg-green-100 text-green-700 font-semibold" data-i18n="pill.vel">Velocity v</span>
+            <span class="px-3 py-1.5 rounded-full bg-purple-100 text-purple-700 font-semibold" data-i18n="pill.acc">Acceleration a</span>
+            <span class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 font-semibold" data-i18n="pill.disp">Displacement s</span>
           </div>
         </div>
         <div class="bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-2xl p-5">
@@ -62,16 +63,16 @@
       </div>
     </section>
 
-    <section class="mt-6 grid xl:grid-cols-[1.45fr_1fr] gap-5" sim-shell>
+    <section class="mt-6 grid xl:grid-cols-[1.45fr_1fr] gap-5 sim-shell">
       <article class="sim-viewport glass rounded-3xl border border-white/70 p-4 md:p-5 shadow-lg shadow-blue-100/30">
-        <div class="relative rounded-2xl border-2 border-slate-200 overflow-hidden bg-slate-50">
-          <canvas id="simCanvas" data-gl-host width="1180" height="620" class="w-full block touch-none cursor-grab active:cursor-grabbing" style="touch-action:none"></canvas>
+        <div class="relative rounded-2xl border-2 border-slate-200 overflow-hidden bg-slate-50" data-gl-host>
+          <canvas id="simCanvas" width="1180" height="620" class="w-full block touch-none cursor-grab active:cursor-grabbing h-[280px] sm:h-[420px]" style="touch-action:none"></canvas>
           <div class="absolute top-3 left-3 flex flex-wrap gap-2 pointer-events-none">
             <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-red-600">F</span>
             <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-green-600">v</span>
             <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-purple-600">a</span>
           </div>
-          <div class="absolute bottom-3 right-3 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="camHint">Drag to rotate • Scroll / pinch zoom</div>
+          <div class="absolute bottom-3 right-3 hidden sm:block bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="camHint">Drag to rotate • Scroll / pinch zoom</div>
         </div>
         <div class="mt-3 flex flex-wrap gap-2">
           <button id="resetCamBtn" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 text-sm min-h-[44px]" data-i18n="resetCam">Reset Camera</button>
@@ -104,10 +105,10 @@
             <span data-i18n="preset">Scenario Preset</span>
           </label>
           <select id="preset" class="w-full rounded-lg border border-slate-300 px-3 py-2 mb-3 bg-white">
-            <option value="custom">Custom</option>
-            <option value="frictionless">Frictionless slope</option>
-            <option value="near-equilibrium">Near equilibrium</option>
-            <option value="high-friction">High friction climb</option>
+            <option value="custom" data-i18n="preset.custom">Custom</option>
+            <option value="frictionless" data-i18n="preset.frictionless">Frictionless slope</option>
+            <option value="near-equilibrium" data-i18n="preset.near">Near equilibrium</option>
+            <option value="high-friction" data-i18n="preset.high">High friction climb</option>
           </select>
 
           <label class="block text-sm text-slate-700" for="mass"><span data-i18n="mass">Mass m (kg)</span>: <span id="massValue" class="font-semibold text-blue-600">3.0</span></label>
@@ -168,7 +169,7 @@
         <h3 class="font-bold text-slate-900 panel-title" data-i18n="formulaTitle">Formula Bank</h3>
         <div class="mt-2 text-sm text-slate-700 space-y-1" id="formulaBank">
           <p id="formulaNet"><strong>ΣF = mg sinθ − F<sub>push</sub> − f</strong></p>
-          <p><strong>f<sub>s</sub> ≤ μN (static) · f<sub>k</sub> = μN (kinetic)</strong></p>
+          <p data-i18n="formulaFriction" data-i18n-html><strong>f<sub>s</sub> ≤ μN (static) · f<sub>k</sub> = μN (kinetic)</strong></p>
           <p><strong>a = ΣF / m</strong></p>
           <p><strong>v² = u² + 2as</strong></p>
         </div>
@@ -205,71 +206,90 @@
     const pauseBtn = document.getElementById('pauseBtn');
     const resetBtn = document.getElementById('resetBtn');
     const canvas = document.getElementById('simCanvas');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf8fafc);
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(window.devicePixelRatio || 1);
-    renderer.outputEncoding = THREE.sRGBEncoding;
+    let scene, camera, renderer, block, slope, ground;
+    let forceArrow, accArrow, velArrow, trailGeom, trailLine;
+    const trailMax = 120;
+    let currentLang = window.PhysicsI18n ? PhysicsI18n.get() : 'en';
+    let rafId = null;
 
     const state = {
       running: false,
       distance: 2.2,
       velocity: 0,
       trail: [],
-      lastTime: performance.now()
+      lastTime: null
     };
 
-    const block = new THREE.Mesh(
-      new THREE.BoxGeometry(0.9, 0.55, 0.55),
-      new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.38, metalness: 0.08 })
-    );
-    const slope = new THREE.Mesh(
-      new THREE.BoxGeometry(12, 0.35, 4),
-      new THREE.MeshStandardMaterial({ color: 0xbfdcf6, roughness: 0.9 })
-    );
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(24, 12),
-      new THREE.MeshStandardMaterial({ color: 0xe5edf7, roughness: 1 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -2.6;
-    scene.add(ground);
+    function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf8fafc);
+      camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputEncoding = THREE.sRGBEncoding;
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
-    keyLight.position.set(8, 12, 10);
-    scene.add(keyLight);
+      block = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.55, 0.55),
+        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.38, metalness: 0.08 })
+      );
+      slope = new THREE.Mesh(
+        new THREE.BoxGeometry(12, 0.35, 4),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 })
+      );
+      ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 12),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 1 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -2.6;
+      scene.add(ground);
 
-    const rim = new THREE.DirectionalLight(0x93c5fd, 0.5);
-    rim.position.set(-8, 6, -8);
-    scene.add(rim);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
+      keyLight.position.set(8, 12, 10);
+      scene.add(keyLight);
 
-    scene.add(slope);
-    scene.add(block);
+      const rim = new THREE.DirectionalLight(0x93c5fd, 0.5);
+      rim.position.set(-8, 6, -8);
+      scene.add(rim);
 
-    const forceArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0xDC2626, 0.36, 0.2);
-    const accArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0x9333EA, 0.32, 0.18);
-    const velArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0x16A34A, 0.32, 0.18);
-    scene.add(forceArrow);
-    scene.add(accArrow);
-    scene.add(velArrow);
+      scene.add(slope);
+      scene.add(block);
 
-    const trailGeom = new THREE.BufferGeometry();
-    const trailMax = 120;
-    const trailPositions = new Float32Array(trailMax * 3);
-    trailGeom.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
-    trailGeom.setDrawRange(0, 0);
-    const trailLine = new THREE.Line(
-      trailGeom,
-      new THREE.LineBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.85 })
-    );
-    scene.add(trailLine);
+      forceArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0xDC2626, 0.36, 0.2);
+      accArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0x9333EA, 0.32, 0.18);
+      velArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0x16A34A, 0.32, 0.18);
+      scene.add(forceArrow);
+      scene.add(accArrow);
+      scene.add(velArrow);
+
+      trailGeom = new THREE.BufferGeometry();
+      const trailPositions = new Float32Array(trailMax * 3);
+      trailGeom.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+      trailGeom.setDrawRange(0, 0);
+      trailLine = new THREE.Line(
+        trailGeom,
+        new THREE.LineBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.85 })
+      );
+      scene.add(trailLine);
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+      return true;
+    }
 
     function resizeRenderer() {
-      const width = Math.max(320, canvas.clientWidth);
-      const height = Math.max(220, Math.round(width * 0.525));
-      if (canvas.width !== width || canvas.height !== height) {
+      if (!renderer || !camera) return;
+      const width = Math.max(1, canvas.clientWidth);
+      const height = Math.max(1, canvas.clientHeight || Math.round(width * 0.525));
+      if (width <= 0 || height <= 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(dpr);
+      const targetW = Math.round(width * dpr);
+      const targetH = Math.round(height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
         renderer.setSize(width, height, false);
       }
       camera.aspect = width / height;
@@ -314,8 +334,24 @@
         exam3: '• Quote unit for acceleration and force.',
         exam4: '• Mention if object is at limiting equilibrium.',
         formulaTitle: 'Formula Bank',
+        formulaFriction: '<strong>f<sub>s</sub> ≤ μN (static) · f<sub>k</sub> = μN (kinetic)</strong>',
         camHint: 'Drag to rotate • Scroll / pinch zoom',
-        resetCam: 'Reset Camera'
+        resetCam: 'Reset Camera',
+        'pill.force': 'Force F',
+        'pill.vel': 'Velocity v',
+        'pill.acc': 'Acceleration a',
+        'pill.disp': 'Displacement s',
+        'preset.custom': 'Custom',
+        'preset.frictionless': 'Frictionless slope',
+        'preset.near': 'Near equilibrium',
+        'preset.high': 'High friction climb',
+        stateNear: 'Near equilibrium',
+        stateDown: 'Accelerating down slope',
+        stateUp: 'Accelerating up slope',
+        stateConst: 'Constant speed',
+        stateRest: 'At rest (static equilibrium)',
+        frictionStatic: 'fₛ (static)',
+        frictionKinetic: 'fₖ = μN (kinetic)'
       },
       'zh-hk': {
         back: '返回主題頁',
@@ -354,10 +390,91 @@
         exam3: '• 加速度和力必須附上單位。',
         exam4: '• 若臨界平衡需說明條件。',
         formulaTitle: '公式庫',
+        formulaFriction: '<strong>f<sub>s</sub> ≤ μN（靜摩擦）· f<sub>k</sub> = μN（動摩擦）</strong>',
         camHint: '拖曳旋轉 • 滾輪／雙指縮放',
-        resetCam: '重設視角'
+        resetCam: '重設視角',
+        'pill.force': '力 F',
+        'pill.vel': '速度 v',
+        'pill.acc': '加速度 a',
+        'pill.disp': '位移 s',
+        'preset.custom': '自訂',
+        'preset.frictionless': '無摩擦斜面',
+        'preset.near': '接近平衡',
+        'preset.high': '高摩擦上爬',
+        stateNear: '接近平衡',
+        stateDown: '沿斜面向下加速',
+        stateUp: '沿斜面向上加速',
+        stateConst: '勻速',
+        stateRest: '靜止／靜摩擦平衡',
+        frictionStatic: 'fₛ（靜摩擦）',
+        frictionKinetic: 'fₖ = μN（動摩擦）'
+      },
+      'zh-cn': {
+        back: '返回专题页',
+        tag: 'HKDSE 力学进阶实验室',
+        title: '斜面牛顿定律专业模拟',
+        subtitle: '完整分解各力，实时验证牛顿第二定律，并连接考试常见演算步骤。',
+        focusTitle: '课堂焦点',
+        focus1: '• 把重力分解为平行及垂直斜面的分量。',
+        focus2: '• 正确判断静摩擦/动摩擦方向。',
+        focus3: '• 以实时数据连结合力与运动趋势。',
+        focusFoot: '提示：代入数值前先写明方向正负号。',
+        controls: '实验控制',
+        preset: '情境预设',
+        mass: '质量 m (kg)',
+        angle: '角度 θ (°)',
+        mu: '摩擦系数 μ',
+        push: '沿斜面向上推力 (N)',
+        play: '开始',
+        pause: '暂停',
+        reset: '重置',
+        readings: '详细读数',
+        netForce: 'ΣF（沿斜面向下为正）',
+        motionState: '运动状态',
+        cardForce: '合力',
+        cardAcc: '加速度',
+        cardVel: '速度',
+        cardDisp: '位移',
+        deriveTitle: '推导步骤',
+        derive1: '先定义沿斜面向下为正方向。',
+        derive2: '分解重力：平行分量 mg sinθ，法向分量 mg cosθ。',
+        derive3: '摩擦力大小为 μN，方向与相对运动相反。',
+        derive4: '套用 ΣF = ma 求加速度大小及方向。',
+        examTitle: 'HKDSE 作答清单',
+        exam1: '• 每个分力都要清楚写正负号。',
+        exam2: '• 摩擦方向要按实际趋势判断。',
+        exam3: '• 加速度和力必须附上单位。',
+        exam4: '• 若临界平衡需说明条件。',
+        formulaTitle: '公式库',
+        formulaFriction: '<strong>f<sub>s</sub> ≤ μN（静摩擦）· f<sub>k</sub> = μN（动摩擦）</strong>',
+        camHint: '拖曳旋转 • 滚轮／双指缩放',
+        resetCam: '重置视角',
+        'pill.force': '力 F',
+        'pill.vel': '速度 v',
+        'pill.acc': '加速度 a',
+        'pill.disp': '位移 s',
+        'preset.custom': '自定义',
+        'preset.frictionless': '无摩擦斜面',
+        'preset.near': '接近平衡',
+        'preset.high': '高摩擦上爬',
+        stateNear: '接近平衡',
+        stateDown: '沿斜面向下加速',
+        stateUp: '沿斜面向上加速',
+        stateConst: '匀速',
+        stateRest: '静止／静摩擦平衡',
+        frictionStatic: 'fₛ（静摩擦）',
+        frictionKinetic: 'fₖ = μN（动摩擦）'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
+
+    function t(key) {
+      const bundle = window.PhysicsI18n
+        ? PhysicsI18n.resolve(translations, currentLang)
+        : (translations[currentLang] || translations.en || {});
+      if (bundle && bundle[key] !== undefined) return bundle[key];
+      return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+    }
 
     let camTheta = 0.05, camPhi = 1.15, camRadius = 11.2;
     let isCameraDrag = false, startCamX = 0, startCamY = 0;
@@ -474,10 +591,10 @@
     }
 
     function motionText(acc) {
-      if (Math.abs(acc) < 0.03 && Math.abs(state.velocity) < 0.05) return document.documentElement.lang === 'zh-HK' ? '接近平衡' : 'Near equilibrium';
-      if (acc > 0) return document.documentElement.lang === 'zh-HK' ? '沿斜面向下加速' : 'Accelerating down slope';
-      if (acc < 0) return document.documentElement.lang === 'zh-HK' ? '沿斜面向上加速' : 'Accelerating up slope';
-      return document.documentElement.lang === 'zh-HK' ? '勻速' : 'Constant speed';
+      if (Math.abs(acc) < 0.03 && Math.abs(state.velocity) < 0.05) return t('stateNear');
+      if (acc > 0) return t('stateDown');
+      if (acc < 0) return t('stateUp');
+      return t('stateConst');
     }
 
     function updateOutputs() {
@@ -490,9 +607,7 @@
       outputs.normalOut.textContent = `${p.normal.toFixed(2)} N`;
       const frictionLabel = document.getElementById('frictionLabel');
       if (frictionLabel) {
-        frictionLabel.textContent = p.stuck
-          ? (document.documentElement.lang === 'zh-HK' ? 'fₛ（靜摩擦）' : 'fₛ (static)')
-          : (document.documentElement.lang === 'zh-HK' ? 'fₖ = μN（動摩擦）' : 'fₖ = μN (kinetic)');
+        frictionLabel.textContent = p.stuck ? t('frictionStatic') : t('frictionKinetic');
       }
       outputs.frictionOut.textContent = `${Math.abs(p.friction).toFixed(2)} N`;
       outputs.netOut.textContent = `${p.net.toFixed(2)} N`;
@@ -501,12 +616,11 @@
       outputs.cardAcc.textContent = `${p.acc.toFixed(2)} m/s²`;
       outputs.cardVel.textContent = `${state.velocity.toFixed(2)} m/s`;
       outputs.cardDisp.textContent = `${state.distance.toFixed(2)} m`;
-      outputs.stateOut.textContent = p.stuck
-        ? (document.documentElement.lang === 'zh-HK' ? '靜止／靜摩擦平衡' : 'At rest (static equilibrium)')
-        : motionText(p.acc);
+      outputs.stateOut.textContent = p.stuck ? t('stateRest') : motionText(p.acc);
     }
 
     function drawScene() {
+      if (!scene || !renderer || !block || !slope) return;
       const p = getParams();
       const maxDist = 8;
       state.distance = Math.max(0.2, Math.min(maxDist, state.distance));
@@ -516,12 +630,17 @@
 
       const along = (state.distance / maxDist) * 7.2 - 3.4;
       const ux = Math.cos(slopeAngle);
-      const uy = Math.sin(slopeAngle);
-      block.position.set(-3.4 + along * ux, 0.2 + along * uy, 0);
+      const uy = -Math.sin(slopeAngle);
+      const nx = Math.sin(slopeAngle);
+      const ny = Math.cos(slopeAngle);
+      const surfaceLift = 0.175 + 0.275;
+      block.position.set(
+        slope.position.x + along * ux + surfaceLift * nx,
+        slope.position.y + along * uy + surfaceLift * ny,
+        0
+      );
       block.rotation.z = -slopeAngle;
 
-      state.trail.push(block.position.clone());
-      if (state.trail.length > trailMax) state.trail.shift();
       const posAttr = trailGeom.getAttribute('position');
       state.trail.forEach((pt, i) => {
         posAttr.setXYZ(i, pt.x, pt.y + 0.05, pt.z + 0.45);
@@ -531,24 +650,29 @@
 
       const dirSlope = new THREE.Vector3(ux, uy, 0).normalize();
       const arrowOrigin = block.position.clone().add(new THREE.Vector3(0, 0, 0.45));
-      const forceLen = Math.max(0.2, Math.abs(p.net) * 0.04);
-      const accLen = Math.max(0.2, Math.abs(p.acc) * 0.4);
-      const velLen = Math.max(0.2, Math.abs(state.velocity) * 0.25);
 
-      forceArrow.position.copy(arrowOrigin);
-      forceArrow.setDirection(dirSlope.clone().multiplyScalar(Math.sign(p.net) || 1));
-      forceArrow.setLength(forceLen, 0.32, 0.18);
+      forceArrow.visible = Math.abs(p.net) >= 1e-2;
+      if (forceArrow.visible) {
+        forceArrow.position.copy(arrowOrigin);
+        forceArrow.setDirection(dirSlope.clone().multiplyScalar(Math.sign(p.net)));
+        forceArrow.setLength(Math.max(0.7, Math.abs(p.net) * 0.12), 0.32, 0.18);
+      }
 
-      accArrow.position.copy(arrowOrigin.clone().add(new THREE.Vector3(0, 0, 0.16)));
-      accArrow.setDirection(dirSlope.clone().multiplyScalar(Math.sign(p.acc) || 1));
-      accArrow.setLength(accLen, 0.3, 0.16);
+      accArrow.visible = Math.abs(p.acc) >= 1e-2;
+      if (accArrow.visible) {
+        accArrow.position.copy(arrowOrigin.clone().add(new THREE.Vector3(0, 0, 0.16)));
+        accArrow.setDirection(dirSlope.clone().multiplyScalar(Math.sign(p.acc)));
+        accArrow.setLength(Math.max(0.65, Math.abs(p.acc) * 0.55), 0.3, 0.16);
+      }
 
-      velArrow.position.copy(arrowOrigin.clone().add(new THREE.Vector3(0, 0, 0.32)));
-      velArrow.setDirection(dirSlope.clone().multiplyScalar(Math.sign(state.velocity || p.acc) || 1));
-      velArrow.setLength(velLen, 0.28, 0.14);
+      velArrow.visible = Math.abs(state.velocity) >= 1e-2;
+      if (velArrow.visible) {
+        velArrow.position.copy(arrowOrigin.clone().add(new THREE.Vector3(0, 0, 0.32)));
+        velArrow.setDirection(dirSlope.clone().multiplyScalar(Math.sign(state.velocity)));
+        velArrow.setLength(Math.max(0.6, Math.abs(state.velocity) * 0.45), 0.28, 0.14);
+      }
 
       updateCameraFromSpherical();
-      resizeRenderer();
       renderer.render(scene, camera);
     }
 
@@ -563,16 +687,20 @@
     }
 
     function step(now) {
-      const dt = Math.min(0.035, (now - state.lastTime) / 1000);
+      rafId = requestAnimationFrame(step);
+      if (state.lastTime === null) { state.lastTime = now; return; }
+      const dt = Math.max(0, Math.min(0.05, (now - state.lastTime) / 1000));
       state.lastTime = now;
       if (state.running) {
         const p = getParams();
         if (p.stuck) {
           state.velocity = 0;
         } else {
+          const prevVel = state.velocity;
           state.velocity += p.acc * dt;
-          // Stop cleanly when kinetic friction brings speed through zero into the static region
-          if (Math.abs(state.velocity) < 0.02 && Math.abs(p.applied) <= p.maxF) {
+          if (prevVel * state.velocity <= 0 && Math.abs(p.applied) <= p.maxF) {
+            state.velocity = 0;
+          } else if (Math.abs(state.velocity) < 0.02 && Math.abs(p.applied) <= p.maxF) {
             state.velocity = 0;
           }
         }
@@ -581,22 +709,29 @@
           state.velocity = 0;
           state.distance = Math.max(0.2, Math.min(8, state.distance));
         }
+        if (block) {
+          state.trail.push(block.position.clone());
+          if (state.trail.length > trailMax) state.trail.shift();
+        }
       }
       drawScene();
       updateOutputs();
-      requestAnimationFrame(step);
     }
 
-    function updateLanguage(lang) {
-      (window.PhysicsI18n ? PhysicsI18n.set(lang) : localStorage.setItem('preferred_language', lang));
+    function updateLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      else if (persist && !window.PhysicsI18n) localStorage.setItem('preferred_language', currentLang);
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
-        const text = translations[lang] && translations[lang][key];
-        if (text) el.textContent = text;
+        const text = t(key);
+        if (!text) return;
+        if (el.hasAttribute('data-i18n-html')) el.innerHTML = text;
+        else el.textContent = text;
       });
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('.lang-btn').forEach((btn) => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('text-slate-600', !active);
@@ -609,6 +744,7 @@
       state.running = false;
       state.velocity = 0;
       updateOutputs();
+      drawScene();
     });
 
     [controls.mass, controls.angle, controls.mu, controls.push].forEach((input) => {
@@ -624,11 +760,15 @@
     resetBtn.addEventListener('click', resetSimulation);
     document.getElementById('resetCamBtn').addEventListener('click', resetCameraView);
 
+    if (window.PhysicsGlOverlay && PhysicsGlOverlay.guard) PhysicsGlOverlay.guard(initThree);
+    else initThree();
     setupCameraControls();
     resetCameraView();
+    resizeRenderer();
+    window.addEventListener('resize', resizeRenderer);
     resetSimulation();
-    updateLanguage((window.PhysicsI18n ? PhysicsI18n.get() : 'en'));
-    requestAnimationFrame(step);
+    updateLanguage((window.PhysicsI18n ? PhysicsI18n.get() : 'en'), false);
+    rafId = requestAnimationFrame(step);
   </script>
 
     <!-- Practice Questions Widget -->

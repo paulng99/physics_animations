@@ -96,6 +96,7 @@
       <div class="flex gap-2">
         <button class="lang-btn px-3 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white min-h-[44px]" onclick="updateLanguage('en')" data-lang="en">EN</button>
         <button class="lang-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100 min-h-[44px]" onclick="updateLanguage('zh-hk')" data-lang="zh-hk">繁</button>
+        <button class="lang-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100 min-h-[44px]" onclick="updateLanguage('zh-cn')" data-lang="zh-cn">简</button>
       </div>
     </div>
   </header>
@@ -135,7 +136,7 @@
               <span id="challengeBadge" class="hidden bg-amber-500/95 text-white text-xs font-semibold px-3 py-1 rounded-full" data-i18n="challenge.badge">Challenge</span>
             </div>
             <div id="statusToast" class="absolute top-3 right-3 max-w-[70%] bg-white/90 backdrop-blur text-slate-800 text-xs font-semibold px-3 py-2 rounded-xl shadow hidden pointer-events-none"></div>
-            <div class="absolute bottom-3 right-3 bg-slate-900/75 text-white text-xs px-3 py-1 rounded-full pointer-events-none" data-i18n="three.hint">Drag to rotate • Scroll / pinch to zoom</div>
+            <div class="absolute bottom-3 right-3 hidden sm:block bg-slate-900/75 text-white text-xs px-3 py-1 rounded-full pointer-events-none" data-i18n="three.hint">Drag to rotate • Scroll / pinch to zoom</div>
           </div>
 
           <div class="sim-action-bar mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
@@ -291,7 +292,7 @@
       <article class="bg-white rounded-2xl border border-slate-200 p-4">
         <h3 class="font-bold text-slate-900" data-i18n="challengeTitle">Landing challenge</h3>
         <p class="mt-2 text-sm text-slate-700 leading-relaxed" data-i18n="challengeBody">
-          Choose the challenge preset. Open the parachute in time, fight the crosswind, and land inside the target ring with speed below the safe limit (5 m/s).
+          Choose the challenge preset. Open the parachute in time, fight the crosswind, and land inside the target ring with vertical speed below the safe limit (5 m/s).
         </p>
         <p class="mt-2 text-sm font-semibold text-amber-700" id="challengeResult"></p>
       </article>
@@ -299,7 +300,7 @@
         <h3 class="font-bold text-slate-900" data-i18n="assumptionsTitle">Model assumptions</h3>
         <ul class="mt-2 text-sm text-slate-700 space-y-1 leading-relaxed list-disc ml-5">
           <li data-i18n="assume1">Quadratic drag; constant air density ρ = 1.2 kg/m³</li>
-          <li data-i18n="assume2">Parachute instantly raises A and C<sub>d</sub> when opened</li>
+          <li data-i18n="assume2">Parachute inflates over about 1.5 s, ramping A and C<sub>d</sub></li>
           <li data-i18n="assume3">Crosswind is a constant horizontal air-speed for the challenge</li>
           <li data-i18n="assume4">No lift; point-mass vertical + horizontal drag model</li>
         </ul>
@@ -319,8 +320,9 @@
 
     const G = 9.81;
     const RHO = 1.2;
-    const CHUTE_AREA = 28;
+    const CHUTE_AREA = 42;
     const CHUTE_CD = 1.4;
+    const CHUTE_INFLATE_S = 1.5;
     const SAFE_LAND_V = 5.0;
     const TARGET_R = 40; // metres — challenge landing radius
     const SCALE_Y = 0.02; // metres → scene units (vertical compression for viewing)
@@ -380,7 +382,7 @@
     let skydiverGroup, bodyMesh, chuteMesh, groundMesh, targetRing, cloudGroup;
     let weightArrow, dragArrow, netArrow, velArrow, accArrow;
     let windLines = [];
-    let lookTarget = new THREE.Vector3(0, 0, 0);
+    let lookTarget = null;
 
     const defaultCamera = { radius: 28, theta: 0.55, phi: 1.15 };
     const cameraState = { ...defaultCamera };
@@ -395,6 +397,7 @@
       running: false,
       landed: false,
       chuteOpen: false,
+      chuteInflate: 0,
       challenge: false,
       t: 0,
       h: 3000,
@@ -409,7 +412,7 @@
 
     let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : (localStorage.getItem('preferred_language') || 'en'));
     if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
-    if (currentLang === 'zh' || currentLang === 'cn') currentLang = 'zh-hk';
+    if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
 
     const translations = {
       en: {
@@ -478,10 +481,10 @@
         explainTitle: 'Why heavy ≠ light at vt',
         explainBody: 'Weight grows with mass (mg), but air resistance depends on shape and speed, not mass. A heavier jumper needs a larger R to balance weight, so equilibrium occurs at a higher terminal speed. Without drag, all masses fall with the same g.',
         challengeTitle: 'Landing challenge',
-        challengeBody: 'Choose the challenge preset. Open the parachute in time, fight the crosswind, and land inside the target ring (radius 40 m) with speed below the safe limit (5 m/s).',
+        challengeBody: 'Choose the challenge preset. Open the parachute in time, fight the crosswind, and land inside the target ring (radius 40 m) with vertical speed below the safe limit (5 m/s).',
         assumptionsTitle: 'Model assumptions',
         assume1: 'Quadratic drag; constant air density ρ = 1.2 kg/m³',
-        assume2: 'Parachute instantly raises A and Cd when opened',
+        assume2: 'Parachute inflates over about 1.5 s, ramping A and Cd',
         assume3: 'Crosswind is a constant horizontal air-speed for the challenge',
         assume4: 'No lift; point-mass vertical + horizontal drag model',
         stateReady: 'Ready',
@@ -563,10 +566,10 @@
         explainTitle: '為何重物與輕物的終端速度不同',
         explainBody: '重量隨質量增大（mg），但空氣阻力取決於形狀與速率，而非質量本身。較重的跳傘者需要更大的空氣阻力才能與重量平衡，因此平衡時的終端速率較高。若沒有空氣阻力，不同質量均以相同的 g 加速下落。',
         challengeTitle: '著陸挑戰',
-        challengeBody: '選擇「著陸挑戰」預設。適時打開降落傘，對抗橫向風，並以低於安全上限（5 m/s）的速率降落在目標圈（半徑 40 m）內。',
+        challengeBody: '選擇「著陸挑戰」預設。適時打開降落傘，對抗橫向風，並以低於安全上限（5 m/s）的豎直速率降落在目標圈（半徑 40 m）內。',
         assumptionsTitle: '模型假設',
         assume1: '採用二次方空氣阻力；空氣密度 ρ 取常數 1.2 kg/m³',
-        assume2: '打開降落傘時，有效面積與阻力係數即時增大',
+        assume2: '降落傘在約 1.5 秒內充氣，有效面積與阻力係數逐漸增大',
         assume3: '橫向風在挑戰中視為恆定水平風速',
         assume4: '忽略升力；以質點模型處理豎直與水平阻力',
         stateReady: '準備就緒',
@@ -581,11 +584,101 @@
         toastLandBoth: '著陸過快且未落入目標圈。',
         challengeWin: '挑戰完成：速率安全且命中目標。',
         challengeFail: '挑戰未完成。請重設後再試。'
+      },
+      'zh-cn': {
+        back: '返回专题页',
+        tag: 'HKDSE 力学 · 力和运动',
+        title: '跳伞与终端速度',
+        subtitle: '观察空气阻力随速度增大，直至合力趋近于零，速度趋近终端速度。',
+        'pill.force': '力 F',
+        'pill.vel': '速度 v',
+        'pill.acc': '加速度 a',
+        'pill.drag': '空气阻力',
+        threeTitle: '3D 下降场景',
+        'legend.weight': 'W（重量）',
+        'legend.drag': 'R（空气阻力）',
+        'legend.net': 'ΣF',
+        'legend.v': 'v',
+        'legend.a': 'a',
+        'three.badge': '跳伞者',
+        'challenge.badge': '挑战',
+        'three.hint': '拖曳旋转 • 滚轮／双指缩放',
+        play: '起跳',
+        pause: '暂停',
+        resume: '继续',
+        reset: '重置',
+        resetCam: '重置视角',
+        openChute: '打开降落伞',
+        'card.v': '速率 v',
+        'card.a': '加速度 a',
+        'card.net': '合力 ΣF',
+        'card.h': '高度 h',
+        vtHint: '速率对时间',
+        atHint: '加速度对时间',
+        controls: '控制面板',
+        preset: '教学预设',
+        'preset.custom': '自定义',
+        'preset.nodrag': '自由落体（无阻力）',
+        'preset.belly': '大字形下降',
+        'preset.chute': '半空开伞',
+        'preset.challenge': '着陆挑战',
+        mass: '质量 m（kg）',
+        posture: '身体姿势',
+        'posture.belly': '大字形（较大面积）',
+        'posture.head': '头向下（较小面积）',
+        'posture.sit': '坐姿／追踪姿势',
+        area: '有效截面积 A（m²）',
+        cd: '阻力系数 Cd',
+        h0: '离机高度 h₀（m）',
+        openAlt: '自动开伞高度（m）',
+        autoOpen: '到达指定高度自动开伞',
+        wind: '横向风速（m/s）',
+        shake: '镜头晃动（速度感）',
+        shakeHint: '遵从系统“减少动态效果”设定：若已开启，镜头晃动会保持关闭。',
+        readings: '实时读数',
+        'read.m': '质量 m',
+        'read.g': 'g',
+        'read.w': '重量 mg',
+        'read.r': '空气阻力 R',
+        'read.net': '合力 ΣF',
+        'read.v': '速率 v',
+        'read.vt': '终端速度 vt',
+        'read.a': '加速度 a',
+        'read.t': '时间 t',
+        'read.state': '状态',
+        formulaTitle: 'HKDSE 重点公式',
+        formulaNote: '到达终端速度时，R = mg，故 ΣF = 0、a = 0，速率几乎保持不变。',
+        explainTitle: '为何重物与轻物的终端速度不同',
+        explainBody: '重量随质量增大（mg），但空气阻力取决于形状与速率，而非质量本身。较重的跳伞者需要更大的空气阻力才能与重量平衡，因此平衡时的终端速率较高。若没有空气阻力，不同质量均以相同的 g 加速下落。',
+        challengeTitle: '着陆挑战',
+        challengeBody: '选择“着陆挑战”预设。适时打开降落伞，对抗横向风，并以低于安全上限（5 m/s）的竖直速率降落在目标圈（半径 40 m）内。',
+        assumptionsTitle: '模型假设',
+        assume1: '采用二次方空气阻力；空气密度 ρ 取常数 1.2 kg/m³',
+        assume2: '降落伞在约 1.5 秒内充气，有效面积与阻力系数逐渐增大',
+        assume3: '横向风在挑战中视为恒定水平风速',
+        assume4: '忽略升力；以质点模型处理竖直与水平阻力',
+        stateReady: '准备就绪',
+        stateFalling: '加速中（ΣF > 0）',
+        stateNearVt: '接近终端速度',
+        stateChute: '伞已打开',
+        stateLanded: '已着陆',
+        toastChute: '降落伞已打开 — 空气阻力急升',
+        toastLandOk: '已在目标圈内安全着陆！',
+        toastLandFast: '着陆速率过高 — 请提早开伞或增大伞面。',
+        toastLandMiss: '未落入目标圈 — 请因应横向风调整。',
+        toastLandBoth: '着陆过快且未落入目标圈。',
+        challengeWin: '挑战完成：速率安全且命中目标。',
+        challengeFail: '挑战未完成。请重置后再试。'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
 
     function t(key) {
-      return (translations[currentLang] && translations[currentLang][key]) || (translations.en[key]) || key;
+      const bundle = window.PhysicsI18n
+        ? PhysicsI18n.resolve(translations, currentLang)
+        : (translations[currentLang] || translations.en || {});
+      if (bundle && bundle[key] !== undefined) return bundle[key];
+      return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
     }
 
     function getParams() {
@@ -593,8 +686,9 @@
       let area = Number(controls.area.value);
       let cd = Number(controls.cd.value);
       if (state.chuteOpen) {
-        area = CHUTE_AREA;
-        cd = CHUTE_CD;
+        const u = Math.max(0, Math.min(1, state.chuteInflate));
+        area = area + (CHUTE_AREA - area) * u;
+        cd = cd + (CHUTE_CD - cd) * u;
       }
       const h0 = Number(controls.h0.value);
       const openAlt = Number(controls.openAlt.value);
@@ -678,6 +772,7 @@
         chuteMesh.add(cord);
       }
       chuteMesh.visible = false;
+      chuteMesh.traverse((obj) => { obj.frustumCulled = false; });
       skydiverGroup.add(chuteMesh);
 
       scene.add(skydiverGroup);
@@ -719,11 +814,14 @@
 
       cloudGroup = new THREE.Group();
       const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, roughness: 1 });
+      const cloudGeo = new THREE.SphereGeometry(1, 10, 8);
       for (let i = 0; i < 14; i += 1) {
         const c = new THREE.Group();
         for (let j = 0; j < 3; j += 1) {
-          const puff = new THREE.Mesh(new THREE.SphereGeometry(2.2 + Math.random() * 1.5, 10, 8), cloudMat);
+          const puff = new THREE.Mesh(cloudGeo, cloudMat);
+          puff.scale.setScalar(2.2 + Math.random() * 1.5);
           puff.position.set((Math.random() - 0.5) * 4, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 3);
+          puff.frustumCulled = false;
           c.add(puff);
         }
         c.position.set((Math.random() - 0.5) * 80, 18 + Math.random() * 40, (Math.random() - 0.5) * 60);
@@ -739,6 +837,7 @@
         ]);
         const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.35 }));
         line.userData.offset = Math.random();
+        line.frustumCulled = false;
         windLines.push(line);
         scene.add(line);
       }
@@ -746,6 +845,8 @@
 
     function initThree() {
       try {
+        if (typeof THREE === 'undefined') throw new Error('Three.js CDN not loaded');
+        lookTarget = new THREE.Vector3(0, 0, 0);
         scene = new THREE.Scene();
         scene.background = new THREE.Color(0x0ea5e9);
         scene.fog = new THREE.Fog(0x7dd3fc, 40, 160);
@@ -796,7 +897,7 @@
     }
 
     function setCameraFromState() {
-      if (!threeReady || !camera) return;
+      if (!threeReady || !camera || !lookTarget) return;
       const sy = heightToSceneY(state.h);
       const sx = state.x * SCALE_X;
       lookTarget.set(sx, sy, 0);
@@ -903,10 +1004,12 @@
     function openParachute(manual) {
       if (state.chuteOpen || state.landed) return;
       state.chuteOpen = true;
-      if (chuteMesh) chuteMesh.visible = true;
+      state.chuteInflate = 0;
+      if (chuteMesh) {
+        chuteMesh.visible = true;
+        chuteMesh.scale.setScalar(0.15);
+      }
       showToast(t('toastChute'));
-      // Opening canopy abruptly reduces speed — soft clamp for numerical stability
-      state.vy = Math.min(state.vy, 55);
     }
 
     function showToast(msg) {
@@ -924,6 +1027,58 @@
       return t('stateFalling');
     }
 
+    function accelFrom(vx, vy, params) {
+      const lateralCoupling = state.chuteOpen ? 1.0 : 0.1;
+      const vRelX = (vx - params.wind) * lateralCoupling;
+      const vRelY = vy;
+      const vRel = Math.hypot(vRelX, vRelY);
+      const R = dragForce(params.k, vRel);
+      let ax = 0;
+      let ay = G;
+      if (vRel > 1e-6 && params.k > 0) {
+        const scale = R / (params.m * vRel);
+        ax = -vRelX * scale;
+        ay = G - vRelY * scale;
+      }
+      return { ax, ay, R };
+    }
+
+    function rk4Step(dt) {
+      const params = getParams();
+      const s0 = { x: state.x, h: state.h, vx: state.vx, vy: state.vy };
+      const f = (s) => {
+        const a = accelFrom(s.vx, s.vy, params);
+        return { x: s.vx, h: -s.vy, vx: a.ax, vy: a.ay, a };
+      };
+      const k1 = f(s0);
+      const k2 = f({
+        x: s0.x + 0.5 * dt * k1.x,
+        h: s0.h + 0.5 * dt * k1.h,
+        vx: s0.vx + 0.5 * dt * k1.vx,
+        vy: s0.vy + 0.5 * dt * k1.vy
+      });
+      const k3 = f({
+        x: s0.x + 0.5 * dt * k2.x,
+        h: s0.h + 0.5 * dt * k2.h,
+        vx: s0.vx + 0.5 * dt * k2.vx,
+        vy: s0.vy + 0.5 * dt * k2.vy
+      });
+      const k4 = f({
+        x: s0.x + dt * k3.x,
+        h: s0.h + dt * k3.h,
+        vx: s0.vx + dt * k3.vx,
+        vy: s0.vy + dt * k3.vy
+      });
+      state.x = s0.x + (dt / 6) * (k1.x + 2 * k2.x + 2 * k3.x + k4.x);
+      state.h = s0.h + (dt / 6) * (k1.h + 2 * k2.h + 2 * k3.h + k4.h);
+      state.vx = s0.vx + (dt / 6) * (k1.vx + 2 * k2.vx + 2 * k3.vx + k4.vx);
+      state.vy = s0.vy + (dt / 6) * (k1.vy + 2 * k2.vy + 2 * k3.vy + k4.vy);
+      const nowA = accelFrom(state.vx, state.vy, getParams());
+      state.R = nowA.R;
+      state.a = nowA.ay;
+      state.net = params.m * nowA.ay;
+    }
+
     function stepPhysics(dt) {
       if (!state.running || state.landed) return;
       const p = getParams();
@@ -932,32 +1087,14 @@
         openParachute(false);
       }
 
-      const params = getParams(); // refresh after possible chute open
-      // Relative velocity vs wind (wind blows in +x).
-      // Freefall uses a reduced lateral coupling so classroom challenges stay solvable;
-      // under canopy the full horizontal drag engages (crosswind matters).
-      const lateralCoupling = state.chuteOpen ? 1.0 : 0.1;
-      const vRelX = (state.vx - params.wind) * lateralCoupling;
-      const vRelY = state.vy;
-      const vRel = Math.hypot(vRelX, vRelY);
-      const R = dragForce(params.k, Math.hypot((state.vx - params.wind) * lateralCoupling, state.vy));
-      state.R = R;
-
-      // Drag opposes relative velocity (vertical reading uses full R magnitude)
-      let ax = 0;
-      let ay = G;
-      if (vRel > 1e-6 && params.k > 0) {
-        const scale = R / (params.m * vRel);
-        ax = -vRelX * scale;
-        ay = G - vRelY * scale;
+      if (state.chuteOpen && state.chuteInflate < 1) {
+        state.chuteInflate = Math.min(1, state.chuteInflate + dt / CHUTE_INFLATE_S);
+        if (chuteMesh) chuteMesh.scale.setScalar(0.15 + 0.85 * state.chuteInflate);
       }
 
-      state.vx += ax * dt;
-      state.vy += ay * dt;
-      state.x += state.vx * dt;
-      state.h -= state.vy * dt;
-      state.a = ay;
-      state.net = params.m * ay;
+      const sub = Math.max(1, Math.ceil(dt / 0.008));
+      const h = dt / sub;
+      for (let i = 0; i < sub; i += 1) rk4Step(h);
       state.t += dt;
 
       if (state.history.length === 0 || state.t - state.history[state.history.length - 1].t > 0.05) {
@@ -977,7 +1114,7 @@
       const speed = Math.hypot(state.vx, state.vy);
       const dist = Math.abs(state.x);
       const onTarget = dist <= TARGET_R;
-      const safe = speed <= SAFE_LAND_V;
+      const safe = state.vy <= SAFE_LAND_V;
 
       if (!state.challenge) {
         showToast(safe ? t('toastLandOk') : t('toastLandFast'));
@@ -1084,10 +1221,14 @@
     function resizeGraphCanvas(canvas) {
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
-      const cssW = Math.max(rect.width, 240);
-      const cssH = Math.max(rect.height, 140);
-      canvas.width = Math.round(cssW * ratio);
-      canvas.height = Math.round(cssH * ratio);
+      const cssW = Math.max(1, Math.round(rect.width));
+      const cssH = Math.max(1, Math.round(rect.height));
+      const targetW = Math.round(cssW * ratio);
+      const targetH = Math.round(cssH * ratio);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
       const ctx = canvas.getContext('2d');
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       return { width: cssW, height: cssH, ctx };
@@ -1103,13 +1244,24 @@
       const plotW = width - margin.left - margin.right;
       const plotH = height - margin.top - margin.bottom;
       const hist = state.history;
-      const tMax = Math.max(hist.length ? hist[hist.length - 1].t : 1, 1);
+      const tMin = hist.length ? hist[0].t : 0;
+      const tMax = Math.max(hist.length ? hist[hist.length - 1].t : 1, tMin + 1);
       let yMax = yMaxHint;
-      hist.forEach((pt) => { yMax = Math.max(yMax, pt[seriesKey]); });
-      yMax = Math.max(yMax * 1.15, seriesKey === 'a' ? 2 : 5);
+      let yMin = 0;
+      hist.forEach((pt) => {
+        yMax = Math.max(yMax, pt[seriesKey]);
+        yMin = Math.min(yMin, pt[seriesKey]);
+      });
+      if (seriesKey === 'a') {
+        yMax = Math.max(yMax * 1.15, 2);
+        yMin = Math.min(yMin * 1.15, -2);
+      } else {
+        yMax = Math.max(yMax * 1.15, 5);
+        yMin = 0;
+      }
 
-      const tx = (time) => margin.left + (time / tMax) * plotW;
-      const ty = (val) => margin.top + plotH - (Math.max(val, 0) / yMax) * plotH;
+      const tx = (time) => margin.left + ((time - tMin) / (tMax - tMin)) * plotW;
+      const ty = (val) => margin.top + plotH - ((val - yMin) / (yMax - yMin)) * plotH;
 
       ctx.strokeStyle = '#94a3b8';
       ctx.lineWidth = 1.5;
@@ -1118,6 +1270,16 @@
       ctx.lineTo(margin.left, margin.top + plotH);
       ctx.lineTo(margin.left + plotW, margin.top + plotH);
       ctx.stroke();
+
+      if (seriesKey === 'a') {
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(margin.left, ty(0));
+        ctx.lineTo(margin.left + plotW, ty(0));
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
 
       ctx.fillStyle = '#475569';
       ctx.font = '11px Inter, sans-serif';
@@ -1197,16 +1359,21 @@
       state.running = false;
       state.landed = false;
       state.chuteOpen = false;
+      state.chuteInflate = 0;
       state.t = 0;
       state.h = keepParams ? Number(controls.h0.value) : p.h0;
-      state.x = 0;
+      state.x = state.challenge ? -28 : 0;
       state.vy = 0;
       state.vx = 0;
       state.a = G;
       state.R = 0;
       state.net = Number(controls.mass.value) * G;
       state.history = [{ t: 0, v: 0, a: G }];
-      if (threeReady && chuteMesh) chuteMesh.visible = false;
+      if (threeReady && chuteMesh) {
+        chuteMesh.visible = false;
+        chuteMesh.scale.setScalar(1);
+      }
+      lastFrame = null;
       outs.challengeResult.textContent = '';
       outs.statusToast.classList.add('hidden');
       document.getElementById('pauseBtn').textContent = t('pause');
@@ -1276,19 +1443,18 @@
       }
     }
 
-    let lastFrame = 0;
+    let lastFrame = null;
+    let rafId = null;
     function animate(ts) {
-      requestAnimationFrame(animate);
+      rafId = requestAnimationFrame(animate);
+      if (lastFrame === null) { lastFrame = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastFrame) / 1000));
+      lastFrame = ts;
       if (state.running) {
-        if (!lastFrame) lastFrame = ts;
-        const dt = Math.min((ts - lastFrame) / 1000, 0.05);
-        lastFrame = ts;
-        // Classroom pacing: slight time acceleration
         const steps = 2;
         for (let i = 0; i < steps; i += 1) stepPhysics(dt * 1.35 / steps);
         updateOutputs();
       } else {
-        lastFrame = 0;
         updateSkydiverVisual();
       }
       if (threeReady && renderer && scene && camera) renderer.render(scene, camera);
@@ -1349,23 +1515,20 @@
       });
     }
 
-    function updateLanguage(lang) {
-      currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
+    function updateLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      else if (persist && !window.PhysicsI18n) localStorage.setItem('preferred_language', currentLang);
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
-        const text = translations[lang] && translations[lang][key];
+        const text = t(key);
         if (!text) return;
-        if (key.includes('Body') || key.includes('explain') || key.includes('challengeBody') || key.includes('formulaNote') || key.includes('assume')) {
-          el.textContent = text;
-        } else {
-          el.textContent = text;
-        }
+        el.textContent = text;
       });
       syncOptionLabels();
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : 'en');
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('.lang-btn').forEach((btn) => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('text-slate-600', !active);
@@ -1382,10 +1545,15 @@
         updateOutputs();
         return;
       }
-      const w = Math.max(container.clientWidth, 320);
-      const h = Math.max(container.clientHeight, 280);
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) {
+        updateOutputs();
+        return;
+      }
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h);
       updateOutputs();
     }
@@ -1396,9 +1564,9 @@
     }
 
     initThree();
-    updateLanguage(currentLang);
+    updateLanguage(currentLang, false);
     resetSim(true);
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
   </script>
 
   <script src="practice_questions.js"></script>

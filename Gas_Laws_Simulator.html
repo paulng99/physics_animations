@@ -17,7 +17,9 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
-    #three-container { width: 100%; height: 480px; cursor: grab; border-radius: 12px; overflow: hidden; background: #e2e8f0; }
+    #three-container { width: 100%; height: 340px; cursor: grab; border-radius: 12px; overflow: hidden; background: #e2e8f0; touch-action: none; }
+    @media (min-width: 640px) { #three-container { height: 480px; } }
+    input[type="range"] { min-height: 44px; }
     #three-container:active { cursor: grabbing; }
   </style>
 </head>
@@ -46,14 +48,17 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="flex justify-between items-center">
             <h2 class="font-semibold text-slate-900" data-i18n="controls">Controls</h2>
-            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:underline" data-i18n="reset">Reset</button>
+            <div class="flex items-center gap-3">
+              <button id="pauseBtn" class="text-xs font-bold text-slate-700 hover:underline min-h-[44px]" data-i18n="pause">Pause</button>
+              <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:underline min-h-[44px]" data-i18n="reset">Reset</button>
+            </div>
           </div>
 
           <label class="block text-sm font-medium text-slate-700" data-i18n="modeLabel">Law Mode</label>
           <select id="mode" class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm">
-            <option value="boyle">Boyle (T constant)</option>
-            <option value="charles">Charles (P constant)</option>
-            <option value="gaylussac">Gay-Lussac (V constant)</option>
+            <option value="boyle" data-i18n="mode.boyle">Boyle (T constant)</option>
+            <option value="charles" data-i18n="mode.charles">Charles (P constant)</option>
+            <option value="gaylussac" data-i18n="mode.gaylussac">Gay-Lussac (V constant)</option>
           </select>
           <p id="modeTip" class="sim-mode-tip" role="status"></p>
 
@@ -62,7 +67,7 @@
               <span data-i18n="temperature">Temperature T (K)</span>
               <span id="temperatureValue" class="font-semibold text-purple-600">300</span>
             </div>
-            <input id="temperature" type="range" min="200" max="600" step="1" value="300" class="w-full accent-purple-600" />
+            <input id="temperature" type="range" min="100" max="600" step="1" value="300" class="w-full accent-purple-600" />
           </div>
 
           <div class="sim-control-block" data-control="volume">
@@ -78,7 +83,7 @@
               <span data-i18n="pressure">Pressure P (kPa)</span>
               <span id="pressureValue" class="font-semibold text-red-600">100</span>
             </div>
-            <input id="pressure" type="range" min="50" max="220" step="1" value="100" class="w-full accent-red-600" />
+            <input id="pressure" type="range" min="50" max="300" step="any" value="100" class="w-full accent-red-600" />
           </div>
         </div>
 
@@ -94,9 +99,9 @@
           <h2 class="text-xs font-bold text-slate-400 uppercase mb-2" data-i18n="formulaTitle">HKDSE Focus</h2>
           <p class="font-serif italic text-lg mb-2">pV = nRT</p>
           <ul class="text-slate-300 space-y-1 text-xs">
-            <li>Boyle: p₁V₁ = p₂V₂</li>
-            <li>Charles: V/T = const</li>
-            <li>Gay-Lussac: p/T = const</li>
+            <li data-i18n="law.boyle">Boyle: p₁V₁ = p₂V₂</li>
+            <li data-i18n="law.charles">Charles: V/T = const</li>
+            <li data-i18n="law.gaylussac">Gay-Lussac: p/T = const</li>
           </ul>
         </div>
       </aside>
@@ -122,7 +127,7 @@
             <span class="bg-white/80 backdrop-blur px-3 py-1 rounded-full text-[10px] font-bold uppercase text-slate-700 border border-white/40" data-i18n="legend.vol">V → box size</span>
             <span class="bg-white/80 backdrop-blur px-3 py-1 rounded-full text-[10px] font-bold uppercase text-red-700 border border-white/40" data-i18n="legend.press">P → wall hits</span>
           </div>
-          <div class="absolute bottom-4 right-4 bg-gray-900/80 backdrop-blur text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint">Drag • Wheel • Pinch</div>
+          <div class="absolute bottom-4 right-4 hidden sm:block bg-gray-900/80 backdrop-blur text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint">Drag • Wheel • Pinch</div>
         </div>
       </section>
     </div>
@@ -137,7 +142,7 @@
       en: {
         back: 'Back to Topics', title: '3D Gas Laws Simulator',
         subtitle: 'Investigate pressure, volume and temperature with a 3D kinetic particle model.',
-        controls: 'Controls', reset: 'Reset', modeLabel: 'Law Mode',
+        controls: 'Controls', reset: 'Reset', pause: 'Pause', resume: 'Resume', modeLabel: 'Law Mode',
         temperature: 'Temperature T (K)', volume: 'Volume V (arb.)', pressure: 'Pressure P (kPa)',
         readings: 'Live Data', nrt: 'pV (scaled)', meanKE: 'Mean KE ∝ T', density: 'Density ∝ 1/V',
         collisions: 'Wall hits / s', formulaTitle: 'HKDSE Focus',
@@ -149,12 +154,18 @@
         'tip.boyle': 'Boyle: T fixed — P ∝ 1/V.',
         'tip.charles': 'Charles: P fixed — V ∝ T.',
         'tip.gaylussac': 'Gay-Lussac: V fixed — P ∝ T.',
-        'lock.fixed': '(fixed in this mode)'
+        'lock.fixed': '(fixed in this mode)',
+        'mode.boyle': 'Boyle (T constant)',
+        'mode.charles': 'Charles (P constant)',
+        'mode.gaylussac': 'Gay-Lussac (V constant)',
+        'law.boyle': 'Boyle: p₁V₁ = p₂V₂',
+        'law.charles': 'Charles: V/T = const',
+        'law.gaylussac': 'Gay-Lussac: p/T = const'
       },
       'zh-hk': {
         back: '返回主題頁', title: '3D 氣體定律模擬器',
         subtitle: '以 3D 粒子動能模型探究壓強、體積與溫度的關係。',
-        controls: '控制面板', reset: '重設', modeLabel: '定律模式',
+        controls: '控制面板', reset: '重設', pause: '暫停', resume: '繼續', modeLabel: '定律模式',
         temperature: '溫度 T (K)', volume: '體積 V (任意單位)', pressure: '壓強 P (kPa)',
         readings: '即時數據', nrt: 'pV（比例值）', meanKE: '平均動能 ∝ T', density: '密度 ∝ 1/V',
         collisions: '壁碰撞 / s', formulaTitle: 'HKDSE 重點',
@@ -166,12 +177,18 @@
         'tip.boyle': '波義耳：T 固定 — P ∝ 1/V。',
         'tip.charles': '查理：P 固定 — V ∝ T。',
         'tip.gaylussac': '給呂薩克：V 固定 — P ∝ T。',
-        'lock.fixed': '（本模式固定）'
+        'lock.fixed': '（本模式固定）',
+        'mode.boyle': '波義耳（T 不變）',
+        'mode.charles': '查理（P 不變）',
+        'mode.gaylussac': '給呂薩克（V 不變）',
+        'law.boyle': '波義耳：p₁V₁ = p₂V₂',
+        'law.charles': '查理：V/T = 常數',
+        'law.gaylussac': '給呂薩克：p/T = 常數'
       },
       'zh-cn': {
         back: '返回专题页', title: '3D 气体定律模拟器',
         subtitle: '以 3D 粒子动能模型探究压强、体积与温度的关系。',
-        controls: '控制面板', reset: '重置', modeLabel: '定律模式',
+        controls: '控制面板', reset: '重置', pause: '暂停', resume: '继续', modeLabel: '定律模式',
         temperature: '温度 T (K)', volume: '体积 V (任意单位)', pressure: '压强 P (kPa)',
         readings: '即时数据', nrt: 'pV（比例值）', meanKE: '平均动能 ∝ T', density: '密度 ∝ 1/V',
         collisions: '壁碰撞 / s', formulaTitle: 'HKDSE 重点',
@@ -183,10 +200,21 @@
         'tip.boyle': '玻意耳：T 固定 — P ∝ 1/V。',
         'tip.charles': '查理：P 固定 — V ∝ T。',
         'tip.gaylussac': '盖-吕萨克：V 固定 — P ∝ T。',
-        'lock.fixed': '（本模式固定）'
+        'lock.fixed': '（本模式固定）',
+        'mode.boyle': '玻意耳（T 不变）',
+        'mode.charles': '查理（P 不变）',
+        'mode.gaylussac': '盖-吕萨克（V 不变）',
+        'law.boyle': '玻意耳：p₁V₁ = p₂V₂',
+        'law.charles': '查理：V/T = 常数',
+        'law.gaylussac': '盖-吕萨克：p/T = 常数'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
     let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : 'en');
+    let lastTs = null;
+    let rafId = null;
+    let particleGeo = null;
+    let running = true;
 
     const container = document.getElementById('three-container');
     let scene, camera, renderer, chamber, chamberEdges, particles = [], hitFlash = 0, hitCount = 0, hitTimer = 0;
@@ -226,26 +254,49 @@
       });
     }
 
-    function setLanguage(lang) {
-      currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+    function setLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      else if (persist && !window.PhysicsI18n) localStorage.setItem('preferred_language', currentLang);
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       const bundle = window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang) : (translations[currentLang] || translations.en);
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
         if (bundle?.[key]) el.textContent = bundle[key];
       });
       document.querySelectorAll('.lang-btn').forEach(btn => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('text-slate-600', !active);
       });
       updateModeTip();
       updateLockedControls();
+      const pauseBtn = document.getElementById('pauseBtn');
+      if (pauseBtn) pauseBtn.textContent = running ? t('pause') : t('resume');
+    }
+
+    function applySliderLimits() {
+      const mode = document.getElementById('mode').value;
+      const tEl = document.getElementById('temperature');
+      const vEl = document.getElementById('volume');
+      const pEl = document.getElementById('pressure');
+      tEl.min = '100'; tEl.max = '600';
+      vEl.min = '2'; vEl.max = '12';
+      pEl.min = '50'; pEl.max = '300';
+      if (mode === 'boyle') {
+        pEl.min = '50'; pEl.max = '300';
+      } else if (mode === 'charles') {
+        tEl.min = '100'; tEl.max = '600';
+      } else {
+        pEl.min = String(constants.referencePressure / constants.referenceTemperature * 200);
+        pEl.max = String(constants.referencePressure / constants.referenceTemperature * 600);
+        tEl.min = '200'; tEl.max = '600';
+      }
     }
 
     function syncByMode(changed = '') {
+      applySliderLimits();
       const mode = document.getElementById('mode').value;
       let T = +document.getElementById('temperature').value;
       let V = +document.getElementById('volume').value;
@@ -258,30 +309,42 @@
         document.getElementById('temperature').value = constants.referenceTemperature;
         T = constants.referenceTemperature;
         if (changed === 'pressure') {
-          V = Math.max(2, Math.min(12, kB / P));
+          P = Math.max(50, Math.min(300, P));
+          V = kB / P;
+          document.getElementById('pressure').value = P;
           document.getElementById('volume').value = V;
         } else {
-          P = Math.max(50, Math.min(220, kB / V));
+          V = Math.max(2, Math.min(12, V));
+          P = kB / V;
+          document.getElementById('volume').value = V;
           document.getElementById('pressure').value = P;
         }
       } else if (mode === 'charles') {
         document.getElementById('pressure').value = constants.referencePressure;
         P = constants.referencePressure;
         if (changed === 'temperature') {
-          V = Math.max(2, Math.min(12, kC * T));
+          T = Math.max(100, Math.min(600, T));
+          V = kC * T;
+          document.getElementById('temperature').value = T;
           document.getElementById('volume').value = V;
         } else {
-          T = Math.max(200, Math.min(600, V / kC));
+          V = Math.max(2, Math.min(12, V));
+          T = V / kC;
+          document.getElementById('volume').value = V;
           document.getElementById('temperature').value = T;
         }
       } else {
         document.getElementById('volume').value = constants.referenceVolume;
         V = constants.referenceVolume;
         if (changed === 'temperature') {
-          P = Math.max(50, Math.min(220, kG * T));
+          T = Math.max(200, Math.min(600, T));
+          P = kG * T;
+          document.getElementById('temperature').value = T;
           document.getElementById('pressure').value = P;
         } else {
-          T = Math.max(200, Math.min(600, P / kG));
+          P = Math.max(kG * 200, Math.min(kG * 600, P));
+          T = P / kG;
+          document.getElementById('pressure').value = P;
           document.getElementById('temperature').value = T;
         }
       }
@@ -328,22 +391,39 @@
     }
 
     function spawnParticles() {
-      particles.forEach(p => scene.remove(p.mesh));
-      particles = [];
-      const geo = new THREE.SphereGeometry(0.12, 10, 10);
+      if (!particleGeo) particleGeo = new THREE.SphereGeometry(0.12, 10, 10);
       const h = boxHalf();
       const T = getState().T;
+      const tNorm = (T - 100) / 500;
+      if (particles.length === 55) {
+        particles.forEach(p => {
+          p.pos.set(
+            (Math.random() - 0.5) * 2 * (h.x - 0.2),
+            (Math.random() - 0.5) * 2 * (h.y - 0.2),
+            (Math.random() - 0.5) * 2 * (h.z - 0.2)
+          );
+          const speed = 0.04 + 0.08 * (0.7 + Math.random() * 0.6);
+          p.vel.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(speed);
+          p.mesh.position.copy(p.pos);
+          p.mesh.material.color.setRGB(0.2 + tNorm * 0.7, 0.45, 0.95 - tNorm * 0.5);
+        });
+        return;
+      }
+      particles.forEach(p => {
+        scene.remove(p.mesh);
+        if (p.mesh.material) p.mesh.material.dispose();
+      });
+      particles = [];
       for (let i = 0; i < 55; i++) {
-        const tNorm = (T - 200) / 400;
         const col = new THREE.Color().setRGB(0.2 + tNorm * 0.7, 0.45, 0.95 - tNorm * 0.5);
         const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.1 });
-        const mesh = new THREE.Mesh(geo, mat);
+        const mesh = new THREE.Mesh(particleGeo, mat);
         const pos = new THREE.Vector3(
           (Math.random() - 0.5) * 2 * (h.x - 0.2),
           (Math.random() - 0.5) * 2 * (h.y - 0.2),
           (Math.random() - 0.5) * 2 * (h.z - 0.2)
         );
-        const speed = 0.04 + (T / 300) * 0.08 * (0.7 + Math.random() * 0.6);
+        const speed = 0.04 + 0.08 * (0.7 + Math.random() * 0.6);
         const vel = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(speed);
         mesh.position.copy(pos);
         scene.add(mesh);
@@ -446,40 +526,47 @@
       resizeChamber();
       setupCameraControls();
       updateCameraFromSpherical();
-      animate();
+      lastTs = null;
+      rafId = requestAnimationFrame(animate);
       document.getElementById('glOverlay').style.display = 'none';
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
       } catch (err) {
         console.error('Gas Laws WebGL init failed:', err);
         showGlError();
       }
     }
 
-    function animate() {
-      requestAnimationFrame(animate);
+    function animate(ts) {
+      rafId = requestAnimationFrame(animate);
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (!renderer || !scene || !camera) return;
       const { T } = getState();
       const h = boxHalf();
-      const speedScale = T / 300;
-      const tNorm = (T - 200) / 400;
-      hitTimer += 1 / 60;
+      const speedScale = Math.sqrt(Math.max(T, 1) / 300) * dt * 60;
+      const tNorm = (T - 100) / 500;
+      if (running) {
+        hitTimer += dt;
+        particles.forEach(p => {
+          p.pos.addScaledVector(p.vel, speedScale);
+          let hit = false;
+          if (p.pos.x < -h.x + 0.12 || p.pos.x > h.x - 0.12) { p.vel.x *= -1; hit = true; p.pos.x = Math.max(-h.x + 0.12, Math.min(h.x - 0.12, p.pos.x)); }
+          if (p.pos.y < -h.y + 0.12 || p.pos.y > h.y - 0.12) { p.vel.y *= -1; hit = true; p.pos.y = Math.max(-h.y + 0.12, Math.min(h.y - 0.12, p.pos.y)); }
+          if (p.pos.z < -h.z + 0.12 || p.pos.z > h.z - 0.12) { p.vel.z *= -1; hit = true; p.pos.z = Math.max(-h.z + 0.12, Math.min(h.z - 0.12, p.pos.z)); }
+          if (hit) { hitCount++; hitFlash = 1; }
+          p.mesh.position.copy(p.pos);
+          p.mesh.material.color.setRGB(0.2 + tNorm * 0.7, 0.45 + tNorm * 0.15, 0.95 - tNorm * 0.5);
+        });
 
-      particles.forEach(p => {
-        p.pos.addScaledVector(p.vel, speedScale);
-        let hit = false;
-        if (p.pos.x < -h.x + 0.12 || p.pos.x > h.x - 0.12) { p.vel.x *= -1; hit = true; p.pos.x = Math.max(-h.x + 0.12, Math.min(h.x - 0.12, p.pos.x)); }
-        if (p.pos.y < -h.y + 0.12 || p.pos.y > h.y - 0.12) { p.vel.y *= -1; hit = true; p.pos.y = Math.max(-h.y + 0.12, Math.min(h.y - 0.12, p.pos.y)); }
-        if (p.pos.z < -h.z + 0.12 || p.pos.z > h.z - 0.12) { p.vel.z *= -1; hit = true; p.pos.z = Math.max(-h.z + 0.12, Math.min(h.z - 0.12, p.pos.z)); }
-        if (hit) { hitCount++; hitFlash = 1; }
-        p.mesh.position.copy(p.pos);
-        p.mesh.material.color.setRGB(0.2 + tNorm * 0.7, 0.45 + tNorm * 0.15, 0.95 - tNorm * 0.5);
-      });
-
-      if (hitTimer >= 1) {
-        document.getElementById('hitOut').textContent = hitCount;
-        hitCount = 0; hitTimer = 0;
-      }
-      if (hitFlash > 0) {
-        hitFlash *= 0.9;
-        chamber.material.opacity = 0.12 + hitFlash * 0.18;
+        if (hitTimer >= 1) {
+          document.getElementById('hitOut').textContent = hitCount;
+          hitCount = 0; hitTimer = 0;
+        }
+        if (hitFlash > 0) {
+          hitFlash *= Math.pow(0.9, dt * 60);
+          chamber.material.opacity = 0.12 + hitFlash * 0.18;
+        }
       }
       renderer.render(scene, camera);
     }
@@ -491,6 +578,12 @@
       document.getElementById('pressure').value = defaults.P;
       camTheta = defaultCam.theta; camPhi = defaultCam.phi; camRadius = defaultCam.radius;
       updateCameraFromSpherical();
+      hitCount = 0; hitTimer = 0; hitFlash = 0;
+      document.getElementById('hitOut').textContent = '0';
+      running = true;
+      lastTs = null;
+      const pauseBtn = document.getElementById('pauseBtn');
+      if (pauseBtn) pauseBtn.textContent = t('pause');
       syncByMode();
       spawnParticles();
       updateModeTip();
@@ -500,17 +593,26 @@
       document.getElementById(id).addEventListener('input', () => syncByMode(id === 'temperature' ? 'temperature' : id));
     });
     document.getElementById('mode').addEventListener('change', () => { syncByMode(); spawnParticles(); updateModeTip(); });
+    document.getElementById('pauseBtn').addEventListener('click', () => {
+      running = !running;
+      lastTs = null;
+      document.getElementById('pauseBtn').textContent = running ? t('pause') : t('resume');
+    });
     document.getElementById('resetBtn').addEventListener('click', resetAll);
 
     window.addEventListener('resize', () => {
-      if (!camera) return;
-      camera.aspect = container.offsetWidth / container.offsetHeight;
+      if (!camera || !renderer) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.offsetWidth, container.offsetHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
     });
 
     syncByMode();
-    setLanguage(currentLang);
+    setLanguage(currentLang, false);
     updateModeTip();
     initThree();
   </script>
