@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CRO Wave Simulation: R.M.S. and Peak Values</title>
-    <!-- External Libraries -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="window.__THREE_CDN_FAILED=true"></script>
   <link rel="stylesheet" href="shared/sim-shell.css">
   <script src="shared/i18n.js"></script>
@@ -12,8 +11,7 @@
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    
-    <!-- KaTeX for Math Rendering -->
+
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 
@@ -30,61 +28,67 @@
     </script>
 
     <style>
-        body { margin: 0; overflow: hidden; font-family: 'Inter', sans-serif; background: #050505; }
-        #canvas-container { width: 100%; height: 60vh; position: relative; }
-        
-        /* UI Panel Styling matching Design System */
-        .ui-panel { 
-            position: absolute; 
-            bottom: 0; 
-            left: 0; 
-            right: 0; 
-            height: 40vh; 
-            background: #ffffff; 
-            border-top: 4px solid #2563eb; /* Brand Blue */
-            display: flex; 
-            padding: 24px; 
-            gap: 32px; 
-            overflow-y: auto; 
+        body { margin: 0; overflow-x: hidden; overflow-y: auto; font-family: 'Inter', sans-serif; background: #050505; }
+        #canvas-container { width: 100%; height: 52vh; min-height: 260px; position: relative; touch-action: none; }
+
+        .ui-panel {
+            position: static;
+            background: #ffffff;
+            border-top: 4px solid #2563eb;
+            display: flex;
+            flex-direction: column;
+            padding: 20px 16px 28px;
+            gap: 20px;
             color: #1f2937;
             box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
         }
-        
-        .control-group { flex: 1; border-right: 1px solid #e5e7eb; padding-right: 32px; }
-        .control-group:last-child { border-right: none; padding-right: 0; }
-        
-        .slider-label { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: 600; color: #374151; }
-        
-        /* Custom Range Slider matching Brand Blue */
-        input[type=range] { 
-            width: 100%; 
-            cursor: pointer; 
-            accent-color: #2563eb; 
-            height: 6px;
-            background: #e5e7eb;
-            border-radius: 3px;
+        @media (min-width: 768px) {
+            .ui-panel { flex-direction: row; padding: 24px; gap: 32px; }
         }
-        
-        .math-container { 
-            min-height: 70px; 
-            display: flex; 
-            align-items: center; 
-            justify-content: center; 
-            background: #f8fafc; /* Slate-50 */
-            border-radius: 8px; 
-            margin: 12px 0; 
-            border: 1px solid #e2e8f0; /* Slate-200 */
+
+        .control-group { flex: 1; border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; }
+        .control-group:last-child { border-bottom: none; padding-bottom: 0; }
+        @media (min-width: 768px) {
+            .control-group { border-bottom: none; border-right: 1px solid #e5e7eb; padding-right: 32px; padding-bottom: 0; }
+            .control-group:last-child { border-right: none; padding-right: 0; }
+        }
+
+        .slider-label { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: 600; color: #374151; }
+
+        input[type=range] {
+            width: 100%;
+            cursor: pointer;
+            accent-color: #2563eb;
+            height: 44px;
+            background: transparent;
+        }
+
+        .math-container {
+            min-height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f8fafc;
+            border-radius: 8px;
+            margin: 12px 0;
+            border: 1px solid #e2e8f0;
             padding: 10px;
         }
-        
-        .legend { display: flex; gap: 16px; margin-top: 12px; font-size: 0.875rem; }
+
+        .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 0.875rem; }
         .legend-item { display: flex; align-items: center; gap: 6px; }
         .color-box { width: 12px; height: 12px; border-radius: 2px; }
+        mjx-container { display: inline-block !important; }
     </style>
 </head>
-<body>
+<body class="min-h-screen">
 
-<div class="absolute top-4 right-4 z-10 flex gap-2">
+<div class="absolute top-3 left-3 z-10">
+    <a href="index.html" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white backdrop-blur-md border border-white/20 text-sm font-medium">
+        <span>←</span><span data-i18n="nav.back">Back to Home</span>
+    </a>
+</div>
+<div class="absolute top-3 right-3 z-10 flex gap-2">
     <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white backdrop-blur-md border border-white/20 text-sm font-medium transition" data-lang="zh-hk">繁</button>
     <button onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white backdrop-blur-md border border-white/20 text-sm font-medium transition" data-lang="zh-cn">简</button>
     <button onclick="setLanguage('en')" class="lang-btn px-3 py-1 rounded-lg bg-blue-600 text-white border border-blue-500 text-sm font-medium transition shadow-lg" data-lang="en">EN</button>
@@ -93,7 +97,6 @@
 <div id="canvas-container" data-gl-host></div>
 
 <div class="ui-panel">
-    <!-- Controls -->
     <div class="control-group">
         <h3 class="text-lg font-bold mb-3 text-gray-900 flex items-center gap-2">
             <span class="bg-blue-100 text-blue-700 w-6 h-6 rounded-full flex items-center justify-center text-xs">1</span>
@@ -101,20 +104,21 @@
         </h3>
         <div class="mb-6">
             <div class="slider-label">
-                <span id="vp-label" data-i18n="input.vp">Peak Voltage ($V_p$):</span>
+                <span id="vp-label" data-i18n="input.vp" data-i18n-html="1">Peak Voltage (<i>V</i><sub>p</sub>):</span>
                 <span id="vp-val" class="text-blue-600 font-mono text-xl">10.0 V</span>
             </div>
             <input type="range" id="vp-slider" min="1" max="20" step="0.5" value="10" aria-labelledby="vp-label vp-val">
         </div>
-        <div class="grid grid-cols-4 gap-2 mt-3">
-            <button type="button" id="preset-5" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition hover:-translate-y-0.5">5 V</button>
-            <button type="button" id="preset-10" class="py-2 rounded-xl bg-blue-100 hover:bg-blue-200 text-xs font-bold text-blue-700 transition hover:-translate-y-0.5">10 V</button>
-            <button type="button" id="preset-15" class="py-2 rounded-xl bg-green-100 hover:bg-green-200 text-xs font-bold text-green-700 transition hover:-translate-y-0.5">15 V</button>
-            <button type="button" id="btn-reset-cro" class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition hover:-translate-y-0.5" data-i18n="btn.reset">Reset</button>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-3">
+            <button type="button" id="preset-5" class="py-2.5 min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition hover:-translate-y-0.5">5 V</button>
+            <button type="button" id="preset-10" class="py-2.5 min-h-[44px] rounded-xl bg-blue-100 hover:bg-blue-200 text-xs font-bold text-blue-700 transition hover:-translate-y-0.5">10 V</button>
+            <button type="button" id="preset-15" class="py-2.5 min-h-[44px] rounded-xl bg-green-100 hover:bg-green-200 text-xs font-bold text-green-700 transition hover:-translate-y-0.5">15 V</button>
+            <button type="button" id="preset-20" class="py-2.5 min-h-[44px] rounded-xl bg-amber-100 hover:bg-amber-200 text-xs font-bold text-amber-700 transition hover:-translate-y-0.5">20 V</button>
+            <button type="button" id="btn-reset-cro" class="py-2.5 min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition hover:-translate-y-0.5" data-i18n="btn.reset">Reset</button>
         </div>
         <div class="legend">
             <div class="legend-item">
-                <div class="color-box bg-green-500 shadow-sm"></div> <span class="text-gray-600" data-i18n="legend.peak">Peak ($V_p$)</span>
+                <div class="color-box bg-green-500 shadow-sm"></div> <span class="text-gray-600" data-i18n="legend.peak" data-i18n-html="1">Peak (<i>V</i><sub>p</sub>)</span>
             </div>
             <div class="legend-item">
                 <div class="color-box bg-blue-400 shadow-sm"></div> <span class="text-gray-600" data-i18n="legend.rms">R.M.S. Value</span>
@@ -125,7 +129,6 @@
         </p>
     </div>
 
-    <!-- Live Math Rendering -->
     <div class="control-group">
         <h3 class="text-lg font-bold mb-3 text-gray-900 flex items-center gap-2">
             <span class="bg-blue-100 text-blue-700 w-6 h-6 rounded-full flex items-center justify-center text-xs">2</span>
@@ -135,17 +138,16 @@
         <div id="math-pp" class="math-container shadow-inner"></div>
     </div>
 
-    <!-- Theory Explanation -->
     <div class="control-group">
         <h3 class="text-lg font-bold mb-3 text-gray-900 flex items-center gap-2">
             <span class="bg-blue-100 text-blue-700 w-6 h-6 rounded-full flex items-center justify-center text-xs">3</span>
             <span data-i18n="visual.title">Visual Comparison</span>
         </h3>
         <div class="bg-blue-50 p-4 rounded-lg border border-blue-100 text-blue-900 text-sm leading-relaxed">
-            <p class="mb-2" data-i18n="visual.desc1">
+            <p class="mb-2" data-i18n="visual.desc1" data-i18n-html="1">
                 Notice that the <strong>Blue R.M.S. line</strong> sits at approximately 70.7% of the total height of the <strong>Green Peak</strong>.
             </p>
-            <p data-i18n="visual.desc2">
+            <p data-i18n="visual.desc2" data-i18n-html="1">
                 Even though the voltage reaches the peak, the "average" power delivered is equivalent to the steady blue line level.
             </p>
         </div>
@@ -157,71 +159,88 @@
     let peakVoltage = 10.0;
     let displayPeak = 10.0;
     let displayRmsY = 0;
-    let camZ = 12;
-    const scale = 0.4; // 1 unit = 2.5V roughly for grid scaling
+    let camZ = 16;
+    // Visible half-height at fov 45° is camZ * tan(22.5°). camZ = 16 shows ~6.63 units,
+    // so the ±6 graticule and 20 V × 0.25 = 5.0 peaks both stay fully on screen.
+    const scale = 0.25;
     const defaultPeak = 10.0;
+    let lastTs = null;
+    let rafId = null;
+    let waveTime = 0;
+    const container = document.getElementById('canvas-container');
+
+    function damp(current, target, lambda, dt) {
+        return current + (target - current) * (1 - Math.exp(-lambda * dt));
+    }
 
     function init() {
-        scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x0a1a0a); // Dark Green/Black for CRO feel
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.checkThree && !PhysicsGlOverlay.checkThree()) return;
+        if (typeof THREE === 'undefined') {
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+            return;
+        }
+        try {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a1a0a);
 
-        camera = new THREE.PerspectiveCamera(45, window.innerWidth / (window.innerHeight * 0.6), 0.1, 1000);
-        camera.position.set(0, 0, camZ);
-        camera.lookAt(0, 0, 0);
+            const w = Math.max(1, container.clientWidth);
+            const h = Math.max(1, container.clientHeight);
+            camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 1000);
+            camera.position.set(0, 0, camZ);
+            camera.lookAt(0, 0, 0);
 
-        renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight * 0.6);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-        document.getElementById('canvas-container').appendChild(renderer.domElement);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(w, h);
+            container.appendChild(renderer.domElement);
 
-        createScreen();
-        setupInteraction();
-        updateUI();
-        animate();
+            createScreen();
+            setupInteraction();
+            updateUI();
+            lastTs = null;
+            rafId = requestAnimationFrame(animate);
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+        } catch (err) {
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError(err);
+        }
     }
 
     function createScreen() {
         gridGroup = new THREE.Group();
         scene.add(gridGroup);
 
-        // Grid lines
         const gridMaterial = new THREE.LineBasicMaterial({ color: 0x004400, transparent: true, opacity: 0.3 });
         for (let i = -10; i <= 10; i++) {
             const vPoints = [new THREE.Vector3(i, -6, 0), new THREE.Vector3(i, 6, 0)];
-            const vGeo = new THREE.BufferGeometry().setFromPoints(vPoints);
-            gridGroup.add(new THREE.Line(vGeo, gridMaterial));
-
+            gridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(vPoints), gridMaterial));
+        }
+        for (let i = -6; i <= 6; i++) {
             const hPoints = [new THREE.Vector3(-10, i, 0), new THREE.Vector3(10, i, 0)];
-            const hGeo = new THREE.BufferGeometry().setFromPoints(hPoints);
-            gridGroup.add(new THREE.Line(hGeo, gridMaterial));
+            gridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(hPoints), gridMaterial));
         }
 
-        // Axes
         const axisMaterial = new THREE.LineBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.5 });
-        const xPoints = [new THREE.Vector3(-10, 0, 0), new THREE.Vector3(10, 0, 0)];
-        gridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(xPoints), axisMaterial));
-        const yPoints = [new THREE.Vector3(0, -6, 0), new THREE.Vector3(0, 6, 0)];
-        gridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(yPoints), axisMaterial));
+        gridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-10, 0, 0), new THREE.Vector3(10, 0, 0)
+        ]), axisMaterial));
+        gridGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, -6, 0), new THREE.Vector3(0, 6, 0)
+        ]), axisMaterial));
 
-        // Waveform
         const wavePoints = [];
-        for(let i=0; i<=200; i++) wavePoints.push(new THREE.Vector3((i/200)*20-10, 0, 0.1));
-        const waveGeo = new THREE.BufferGeometry().setFromPoints(wavePoints);
-        waveLine = new THREE.Line(waveGeo, new THREE.LineBasicMaterial({ color: 0x00ff00, linewidth: 2 }));
+        for (let i = 0; i <= 200; i++) wavePoints.push(new THREE.Vector3((i / 200) * 20 - 10, 0, 0.1));
+        waveLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(wavePoints), new THREE.LineBasicMaterial({ color: 0x00ff00, linewidth: 2 }));
         scene.add(waveLine);
 
-        // RMS Indicator Line (Dashed-style implementation)
         const rmsPoints = [new THREE.Vector3(-10, 0, 0.2), new THREE.Vector3(10, 0, 0.2)];
-        const rmsGeo = new THREE.BufferGeometry().setFromPoints(rmsPoints);
-        rmsLine = new THREE.LineSegments(rmsGeo, new THREE.LineDashedMaterial({ 
-            color: 0x60a5fa, // Blue-400
-            dashSize: 0.5, 
-            gapSize: 0.2 
+        rmsLine = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(rmsPoints), new THREE.LineDashedMaterial({
+            color: 0x60a5fa,
+            dashSize: 0.5,
+            gapSize: 0.2
         }));
         rmsLine.computeLineDistances();
         scene.add(rmsLine);
 
-        // Peak markers (±Vp)
         peakMarkers = new THREE.Group();
         const markerMat = new THREE.MeshBasicMaterial({ color: 0x16a34a });
         const topM = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), markerMat);
@@ -231,7 +250,6 @@
         peakMarkers.add(topM, botM);
         scene.add(peakMarkers);
 
-        // Scanning beam spot
         beamSpot = new THREE.Mesh(
             new THREE.SphereGeometry(0.22, 12, 12),
             new THREE.MeshBasicMaterial({ color: 0xa3e635 })
@@ -244,24 +262,42 @@
         const vrms = peakVoltage / Math.SQRT2;
         const vpp = peakVoltage * 2;
         const textVpp = typeof t === 'function' ? t('math.vpp_text') : 'V (Peak-to-Peak)';
+        const rmsEl = document.getElementById('math-rms');
+        const ppEl = document.getElementById('math-pp');
+        if (!rmsEl || !ppEl) return;
 
-        katex.render(
-            `V_{rms} = \\frac{V_p}{\\sqrt{2}} = \\frac{${peakVoltage.toFixed(1)}}{\\sqrt{2}} \\approx \\color{#60a5fa}{${vrms.toFixed(2)}\\text{ V}}`,
-            document.getElementById('math-rms'),
-            { throwOnError: false, displayMode: true }
-        );
-
-        katex.render(
-            `V_{pp} = 2 \\times V_p = ${vpp.toFixed(1)}\\text{ ${textVpp}}`,
-            document.getElementById('math-pp'),
-            { throwOnError: false, displayMode: true }
-        );
+        if (window.katex && typeof katex.render === 'function') {
+            katex.render(
+                `V_{rms} = \\frac{V_p}{\\sqrt{2}} = \\frac{${peakVoltage.toFixed(1)}}{\\sqrt{2}} \\approx \\color{#60a5fa}{${vrms.toFixed(2)}\\text{ V}}`,
+                rmsEl,
+                { throwOnError: false, displayMode: true }
+            );
+            katex.render(
+                `V_{pp} = 2 \\times V_p = ${vpp.toFixed(1)}\\text{ ${textVpp}}`,
+                ppEl,
+                { throwOnError: false, displayMode: true }
+            );
+        } else {
+            rmsEl.textContent = `V_rms = V_p / √2 ≈ ${vrms.toFixed(2)} V`;
+            ppEl.textContent = `V_pp = 2 × V_p = ${vpp.toFixed(1)} ${textVpp}`;
+        }
     }
 
     function setPeak(v) {
         peakVoltage = v;
         document.getElementById('vp-slider').value = v;
         updateUI();
+    }
+
+    function onResize() {
+        if (!camera || !renderer || !container) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w <= 0 || h <= 0) return;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
     }
 
     function setupInteraction() {
@@ -273,13 +309,14 @@
         document.getElementById('preset-5').onclick = () => setPeak(5);
         document.getElementById('preset-10').onclick = () => setPeak(10);
         document.getElementById('preset-15').onclick = () => setPeak(15);
+        document.getElementById('preset-20').onclick = () => setPeak(20);
         document.getElementById('btn-reset-cro').onclick = () => {
             setPeak(defaultPeak);
-            camZ = 12;
+            camZ = 16;
             camera.position.z = camZ;
+            lastTs = null;
         };
 
-        const container = document.getElementById('canvas-container');
         let lastTouchDist = null;
         container.addEventListener('wheel', (e) => {
             e.preventDefault();
@@ -311,12 +348,7 @@
         }, { passive: false });
 
         container.addEventListener('touchend', () => { lastTouchDist = null; });
-
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / (window.innerHeight * 0.6);
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight * 0.6);
-        });
+        window.addEventListener('resize', onResize);
     }
 
     function updateUI() {
@@ -324,49 +356,45 @@
         renderMath();
     }
 
-    function animate() {
-        requestAnimationFrame(animate);
+    function animate(ts) {
+        rafId = requestAnimationFrame(animate);
+        if (lastTs === null) { lastTs = ts; return; }
+        const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+        lastTs = ts;
 
-        // Lerp displayed amplitude toward target
-        displayPeak += (peakVoltage - displayPeak) * 0.08;
+        displayPeak = damp(displayPeak, peakVoltage, 5, dt);
         const targetRmsY = (displayPeak / Math.SQRT2) * scale;
-        displayRmsY += (targetRmsY - displayRmsY) * 0.08;
+        displayRmsY = damp(displayRmsY, targetRmsY, 5, dt);
         rmsLine.position.y = displayRmsY;
-        
+
+        waveTime += dt;
         const pos = waveLine.geometry.attributes.position.array;
-        const t_time = Date.now() * 0.004;
+        const t_time = waveTime * 4;
         const amp = displayPeak * scale;
 
-        for(let i=0; i<=200; i++) {
-            pos[i*3 + 1] = Math.sin(i*0.1 - t_time) * amp;
+        for (let i = 0; i <= 200; i++) {
+            pos[i * 3 + 1] = Math.sin(i * 0.1 - t_time) * amp;
         }
         waveLine.geometry.attributes.position.needsUpdate = true;
 
-        // Peak markers float at ±Vp
         peakMarkers.children.forEach((m) => {
             m.position.set(9.2, m.userData.sign * amp, 0.25);
-            m.scale.setScalar(0.85 + 0.15 * Math.sin(Date.now() * 0.006));
+            m.scale.setScalar(0.85 + 0.15 * Math.sin(waveTime * 6));
         });
 
-        // Beam spot rides the wave
-        const beamX = ((Date.now() * 0.0008) % 2) * 10 - 10;
+        const beamX = ((waveTime * 0.8) % 2) * 10 - 10;
         const beamI = Math.max(0, Math.min(200, Math.round(((beamX + 10) / 20) * 200)));
         beamSpot.position.set(beamX, Math.sin(beamI * 0.1 - t_time) * amp, 0.35);
-        
+
         renderer.render(scene, camera);
     }
 
-    window.onload = () => {
-        setLanguage(currentLang);
-        init();
-    };
-
-    // Language Translation System
     const translations = {
         en: {
+            'nav.back': 'Back to Home',
             'input.title': 'Oscilloscope Input',
-            'input.vp': 'Peak Voltage ($V_p$):',
-            'legend.peak': 'Peak ($V_p$)',
+            'input.vp': 'Peak Voltage (<i>V</i><sub>p</sub>):',
+            'legend.peak': 'Peak (<i>V</i><sub>p</sub>)',
             'legend.rms': 'R.M.S. Value',
             'input.desc': 'The dashed blue line shows the "effective" DC equivalent voltage.',
             'math.title': 'Quantitative Analysis',
@@ -376,75 +404,79 @@
             'visual.desc2': 'Even though the voltage reaches the peak, the "average" power delivered is equivalent to the steady blue line level.',
             'btn.reset': 'Reset'
         },
-        zh: {
+        'zh-hk': {
+            'nav.back': '返回首頁',
             'input.title': '示波器輸入',
-            'input.vp': '峰值電壓 ($V_p$):',
-            'legend.peak': '峰值 ($V_p$)',
+            'input.vp': '峰值電壓 (<i>V</i><sub>p</sub>):',
+            'legend.peak': '峰值 (<i>V</i><sub>p</sub>)',
             'legend.rms': '均方根值 (R.M.S.)',
-            'input.desc': '藍色虛線顯示"有效"的直流等效電壓。',
+            'input.desc': '藍色虛線顯示「有效」的直流等效電壓。',
             'math.title': '定量分析',
             'math.vpp_text': 'V (峰對峰值)',
             'visual.title': '視覺比較',
             'visual.desc1': '注意<strong>藍色 R.M.S. 線</strong>位於<strong>綠色峰值</strong>高度的約 70.7% 處。',
-            'visual.desc2': '即使電壓達到峰值，傳遞的"平均"功率相當於穩定的藍色線水平。',
+            'visual.desc2': '即使電壓達到峰值，傳遞的「平均」功率相當於穩定的藍色線水平。',
             'btn.reset': '重設'
         },
-        cn: {
+        'zh-cn': {
+            'nav.back': '返回首页',
             'input.title': '示波器输入',
-            'input.vp': '峰值电压 ($V_p$):',
-            'legend.peak': '峰值 ($V_p$)',
+            'input.vp': '峰值电压 (<i>V</i><sub>p</sub>):',
+            'legend.peak': '峰值 (<i>V</i><sub>p</sub>)',
             'legend.rms': '均方根值 (R.M.S.)',
-            'input.desc': '蓝色虚线显示"有效"的直流等效电压。',
+            'input.desc': '蓝色虚线显示“有效”的直流等效电压。',
             'math.title': '定量分析',
             'math.vpp_text': 'V (峰对峰值)',
             'visual.title': '视觉比较',
             'visual.desc1': '注意<strong>蓝色 R.M.S. 线</strong>位于<strong>绿色峰值</strong>高度的约 70.7% 处。',
-            'visual.desc2': '即使电压达到峰值，传递的"平均"功率相当于稳定的蓝色线水平。',
+            'visual.desc2': '即使电压达到峰值，传递的“平均”功率相当于稳定的蓝色线水平。',
             'btn.reset': '重置'
         }
     };
 
     if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
-    let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : (localStorage.getItem('preferred_language') || 'en'));
-    if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
+    let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : 'en');
 
     function t(key) {
-        return (translations[currentLang] && translations[currentLang][key]) || key;
+        const bundle = window.PhysicsI18n
+            ? PhysicsI18n.resolve(translations, currentLang)
+            : (translations[currentLang] || translations.en || {});
+        if (bundle && bundle[key] !== undefined) return bundle[key];
+        return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
     }
 
-    function setLanguage(lang) {
-        currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
-        
-        document.querySelectorAll('[data-i18n]').forEach(el => {
-            const key = el.getAttribute('data-i18n');
-            if (translations[lang] && translations[lang][key]) {
-                if (key.includes('desc')) {
-                    el.innerHTML = translations[lang][key];
-                } else {
-                    el.textContent = translations[lang][key];
-                }
-            }
+    function setLanguage(lang, persist = true) {
+        currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+        if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+        document.documentElement.lang = window.PhysicsI18n
+            ? PhysicsI18n.htmlLang(currentLang)
+            : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
+
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+            const val = t(el.getAttribute('data-i18n'));
+            if (el.hasAttribute('data-i18n-html')) el.innerHTML = val;
+            else el.textContent = val;
         });
-        
-        document.querySelectorAll('.lang-btn').forEach(btn => {
-            if (btn.getAttribute('data-lang') === lang) {
-                btn.classList.add('bg-blue-600', 'border-blue-500');
-                btn.classList.remove('bg-white/10', 'border-white/20');
-            } else {
-                btn.classList.remove('bg-blue-600', 'border-blue-500');
-                btn.classList.add('bg-white/10', 'border-white/20');
-            }
+
+        document.querySelectorAll('.lang-btn').forEach((btn) => {
+            const active = window.PhysicsI18n
+                ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang)
+                : btn.dataset.lang === currentLang;
+            btn.classList.toggle('bg-blue-600', active);
+            btn.classList.toggle('border-blue-500', active);
+            btn.classList.toggle('bg-white/10', !active);
+            btn.classList.toggle('border-white/20', !active);
         });
-        
-        document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-cn' || lang === 'cn' ? 'zh-CN' : lang === 'zh-hk' || lang === 'zh' ? 'zh-HK' : 'en');
-        
-        // Re-render math to update language inside KaTeX
+
         renderMath();
     }
+
+    window.onload = () => {
+        setLanguage(currentLang, false);
+        init();
+    };
 </script>
 
-    <!-- Practice Questions Widget -->
     <script src="practice_questions.js"></script>
     <script src="practice_questions_data.js"></script>
     <script>initPracticeQuestions('cro_wave');</script>

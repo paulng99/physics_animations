@@ -70,10 +70,6 @@
             animation: spin 1s linear infinite;
         }
 
-        canvas {
-            image-rendering: pixelated;
-        }
-
         /* Fix MathJax layout */
         mjx-container {
             display: inline-block !important;
@@ -94,7 +90,8 @@
             
             <!-- Language Switcher -->
             <div class="flex gap-2">
-                <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium transition hover:bg-blue-100 text-slate-600" data-lang="zh-hk">繁體</button>
+                <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium transition hover:bg-blue-100 text-slate-600" data-lang="zh-hk">繁</button>
+                <button onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium transition hover:bg-blue-100 text-slate-600" data-lang="zh-cn">简</button>
                 <button onclick="setLanguage('en')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium transition hover:bg-blue-100 bg-blue-600 text-white" data-lang="en">EN</button>
             </div>
         </nav>
@@ -126,7 +123,7 @@
                         <!-- Light Source -->
                         <div class="flex flex-col items-center gap-2">
                             <div class="w-4 h-4 rounded-full bg-red-600 shadow-[0_0_15px_rgba(239,68,68,0.6)]" id="source-dot"></div>
-                            <span class="text-xs text-slate-500 font-medium">Laser</span>
+                            <span class="text-xs text-slate-500 font-medium" data-i18n="schematic.laser">Laser</span>
                         </div>
                         
                         <!-- Rays -->
@@ -153,7 +150,7 @@
                         </div>
                     </div>
                     
-                    <div class="absolute bottom-2 right-4 text-xs text-slate-400">
+                    <div class="absolute bottom-2 right-4 text-xs text-slate-400" data-i18n="schematic.topdown">
                         Top-down View
                     </div>
                 </div>
@@ -236,13 +233,13 @@
                 <!-- 3D Visualization -->
                 <div class="relative rounded-xl border-2 border-slate-200 overflow-hidden bg-slate-950 h-72 shadow-lg">
                     <div id="three-container" data-gl-host class="absolute inset-0"></div>
-                    <div class="absolute top-3 left-3 bg-slate-900/75 text-white text-xs font-semibold px-3 py-1 rounded-full" data-i18n="three.title">
+                    <div class="absolute top-3 left-3 bg-slate-900/75 text-white text-xs font-semibold px-3 py-1 rounded-full pointer-events-none" data-i18n="three.title">
                         3D Optical Bench
                     </div>
-                    <div class="absolute bottom-3 right-3 bg-slate-900/75 text-white text-xs px-3 py-1 rounded-full" data-i18n="three.hint">
+                    <div class="absolute bottom-3 right-3 hidden sm:block bg-slate-900/75 text-white text-xs px-3 py-1 rounded-full pointer-events-none" data-i18n="three.hint">
                         Drag to rotate • Scroll to zoom
                     </div>
-                    <div class="absolute bottom-3 left-3 flex flex-wrap gap-2 text-[11px]">
+                    <div class="absolute bottom-3 left-3 flex flex-wrap gap-2 text-[11px] pointer-events-none">
                         <span class="bg-white/90 text-red-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.light">Light</span>
                         <span class="bg-white/90 text-green-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.slit">Slits</span>
                         <span class="bg-white/90 text-amber-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.screen">Screen</span>
@@ -326,7 +323,7 @@
                     </button>
                     
                     <div id="gemini-loading" class="hidden mt-4 flex items-center text-sm text-blue-600">
-                        <div class="spinner mr-2"></div> Generating explanation...
+                        <div class="spinner mr-2"></div> <span data-i18n="ai.loading">Generating explanation...</span>
                     </div>
                     <div id="gemini-explanation" class="hidden mt-4 text-sm text-slate-700 leading-relaxed prose prose-blue max-w-none bg-white p-4 rounded-lg border border-blue-100"></div>
                 </div>
@@ -429,9 +426,7 @@
         let lastPointer = { x: 0, y: 0 };
         let pinchDistance = null;
 
-        let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : (localStorage.getItem('preferred_language') || 'en'));
-    if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
-        if (currentLang === 'zh' || currentLang === 'cn') currentLang = 'zh-hk';
+        let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : 'en');
 
         // Helpers
         function wavelengthToColor(lambda) {
@@ -514,19 +509,18 @@
         }
 
         function probeWorldZ() {
-            // Map probe y onto the 3D screen's horizontal axis (world Z).
-            return (state.probeY_m / SCREEN_RANGE_M) * 1.6;
+            // PlaneGeometry(3.8, 1.6) with rotation.y = +π/2 maps texture u=1 (+y) to world z = -1.9.
+            return -(state.probeY_m / SCREEN_RANGE_M) * 1.9;
         }
 
         function updateProbeReadouts() {
             const p = getProbePhysics();
-            const t = translations[currentLang] || translations.en;
             probeYEl.textContent = `${(p.y_m * 1e3).toFixed(2)} mm`;
             probePathEl.textContent = `${(p.path_m * 1e9).toFixed(1)} nm`;
             probePhaseEl.textContent = `${(p.phaseRad / Math.PI).toFixed(2)} π`;
             probeIntensityEl.textContent = p.intensity.toFixed(2);
             probeOrderEl.textContent = `${p.nearestOrder}`;
-            probeTypeEl.textContent = p.isBright ? t['probe.bright'] : t['probe.dark'];
+            probeTypeEl.textContent = p.isBright ? t('probe.bright') : t('probe.dark');
             probeTypeEl.className = `font-bold ${p.isBright ? 'text-green-600' : 'text-slate-700'}`;
 
             if (probeMesh) {
@@ -573,7 +567,6 @@
 
         function updateChallengeUI() {
             const dy = getDeltaYMM();
-            const t = translations[currentLang] || translations.en;
             challengeDyEl.textContent = `${dy.toFixed(2)} mm`;
             const progress = Math.min(dy / CHALLENGE_TARGET_MM, 1) * 100;
             challengeBarEl.style.width = `${progress}%`;
@@ -581,19 +574,19 @@
             if (challenge.solved || (challenge.active && dy > CHALLENGE_TARGET_MM)) {
                 challenge.solved = true;
                 challenge.active = true;
-                challengeStatusEl.textContent = t['challenge.statusSolved'];
+                challengeStatusEl.textContent = t('challenge.statusSolved');
                 challengeStatusEl.className = 'shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg bg-green-100 text-green-700';
                 challengeBarEl.className = 'h-full rounded-full bg-green-500 transition-all duration-200';
                 challengeSuccessEl.classList.remove('hidden');
-                challengeSuccessEl.innerHTML = t['challenge.successHtml'];
+                challengeSuccessEl.innerHTML = t('challenge.successHtml');
                 if (window.MathJax?.typesetPromise) MathJax.typesetPromise([challengeSuccessEl]);
             } else if (challenge.active) {
-                challengeStatusEl.textContent = t['challenge.statusActive'];
+                challengeStatusEl.textContent = t('challenge.statusActive');
                 challengeStatusEl.className = 'shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-700';
                 challengeBarEl.className = 'h-full rounded-full bg-blue-600 transition-all duration-200';
                 challengeSuccessEl.classList.add('hidden');
             } else {
-                challengeStatusEl.textContent = t['challenge.statusIdle'];
+                challengeStatusEl.textContent = t('challenge.statusIdle');
                 challengeStatusEl.className = 'shrink-0 text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600';
                 challengeBarEl.className = 'h-full rounded-full bg-blue-600 transition-all duration-200';
                 challengeSuccessEl.classList.add('hidden');
@@ -601,7 +594,7 @@
 
             if (challenge.hintShown) {
                 challengeHintBox.classList.remove('hidden');
-                challengeHintBox.innerHTML = t['challenge.hintHtml'];
+                challengeHintBox.innerHTML = t('challenge.hintHtml');
                 if (window.MathJax?.typesetPromise) MathJax.typesetPromise([challengeHintBox]);
             }
         }
@@ -708,10 +701,29 @@
             screenPatternTexture.needsUpdate = true;
         }
 
-        function drawGraph(lambda_m, a_m, D_m, colorObj) {
+        function fitGraphCanvas() {
             const ctx = graphCanvas.getContext('2d');
-            const w = graphCanvas.width = graphCanvas.clientWidth * 2;
-            const h = graphCanvas.height = graphCanvas.clientHeight * 2;
+            const rect = graphCanvas.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const cssW = Math.max(1, Math.round(rect.width));
+            const cssH = Math.max(1, Math.round(rect.height));
+            if (cssW <= 0 || cssH <= 0) return null;
+            const targetW = Math.round(cssW * dpr);
+            const targetH = Math.round(cssH * dpr);
+            if (graphCanvas.width !== targetW || graphCanvas.height !== targetH) {
+                graphCanvas.width = targetW;
+                graphCanvas.height = targetH;
+            }
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return { ctx, w: cssW, h: cssH, dpr };
+        }
+
+        function drawGraph(lambda_m, a_m, D_m, colorObj) {
+            const fit = fitGraphCanvas();
+            if (!fit) return;
+            const ctx = fit.ctx;
+            const w = fit.w;
+            const h = fit.h;
 
             ctx.clearRect(0, 0, w, h);
 
@@ -841,6 +853,11 @@
         }
 
         function initThreeScene() {
+            if (window.PhysicsGlOverlay && PhysicsGlOverlay.checkThree && !PhysicsGlOverlay.checkThree()) return;
+            if (typeof THREE === 'undefined') {
+                if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+                return;
+            }
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x020617);
 
@@ -969,7 +986,7 @@
             const slitSeparation = getWorldSlitSeparation();
             const halfSlit = slitSeparation / 2;
             const slitGap = 0.1;
-            const barrierOuterZ = 1.15;
+            const barrierOuterZ = 1.35;
             const screenX = getWorldScreenX();
             const fringeSpread = THREE.MathUtils.clamp(deltaYMM * 0.055, 0.08, 1.2);
 
@@ -1009,24 +1026,32 @@
             const screenRight = new THREE.Vector3(screenX, 0, -fringeSpread);
             const screenCenter = new THREE.Vector3(screenX, 0, 0);
 
-            updateRay(topRay, [source, leftSlit, screenLeft]);
-            updateRay(bottomRay, [source, rightSlit, screenRight]);
-            updateRay(centerRay, [source, new THREE.Vector3(0, 0, 0), screenCenter]);
+            const probeZ = probeWorldZ();
+            const screenProbe = new THREE.Vector3(screenX, 0, probeZ);
+            updateRay(topRay, [source, leftSlit, screenProbe]);
+            updateRay(bottomRay, [source, rightSlit, screenProbe]);
+            updateRay(centerRay, [leftSlit, screenCenter]);
         }
 
         function resizeThreeRenderer() {
             if (!renderer || !camera) return;
-            const width = Math.max(threeContainer.clientWidth, 320);
-            const height = Math.max(threeContainer.clientHeight, 240);
+            const width = threeContainer.clientWidth;
+            const height = threeContainer.clientHeight;
+            if (width <= 0 || height <= 0) return;
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             renderer.setSize(width, height);
             camera.aspect = width / height;
             camera.updateProjectionMatrix();
         }
 
         let youngsAnimT = 0;
-        function animate() {
+        let lastTs = null;
+        function animate(ts) {
             requestAnimationFrame(animate);
-            youngsAnimT += 0.016;
+            if (lastTs === null) { lastTs = ts; return; }
+            const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+            lastTs = ts;
+            youngsAnimT += dt;
             const laserTip = sourceMesh && sourceMesh.getObjectByName('laserTip');
             if (laserTip) {
                 laserTip.material.emissiveIntensity = 0.75 + Math.sin(youngsAnimT * 4) * 0.2;
@@ -1088,16 +1113,8 @@
         const output = document.getElementById('gemini-explanation');
 
         async function callGeminiAPI(query) {
-             const explanation = `
-                <p class="mb-2"><strong>Fringe Separation ($\Delta y$):</strong></p>
-                <p class="mb-2">The formula is $\\Delta y = \\frac{\\lambda D}{a}$. Here's how each factor changes the pattern:</p>
-                <ul class="list-disc pl-5 mb-2">
-                    <li><strong>Wavelength ($\\lambda$):</strong> Increasing $\\lambda$ (redder light) increases $\\Delta y$. The waves are "bigger," so they spread out more.</li>
-                    <li><strong>Distance ($D$):</strong> Increasing the screen distance $D$ increases $\\Delta y$. The pattern has more room to spread out.</li>
-                    <li><strong>Slit Separation ($a$):</strong> Decreasing $a$ increases $\\Delta y$. Bringing slits closer together makes the interference pattern wider.</li>
-                </ul>
-            `;
-            return new Promise(r => setTimeout(() => r(explanation), 1500));
+             const explanation = t('ai.explainHtml');
+            return new Promise(r => setTimeout(() => r(explanation), 700));
         }
 
         explainBtn.addEventListener('click', async () => {
@@ -1108,6 +1125,7 @@
             
             const text = await callGeminiAPI();
             output.innerHTML = text;
+            if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([output]);
             
             loading.classList.add('hidden');
             output.classList.remove('hidden');
@@ -1119,6 +1137,10 @@
         const translations = {
             en: {
                 'nav.back': 'Back to Home',
+                'schematic.laser': 'Laser',
+                'schematic.topdown': 'Top-down View',
+                'ai.loading': 'Generating explanation...',
+                'ai.explainHtml': '<p class="mb-2"><strong>Fringe Separation ($\\Delta y$):</strong></p><p class="mb-2">The formula is $\\Delta y = \\frac{\\lambda D}{a}$. Here\'s how each factor changes the pattern:</p><ul class="list-disc pl-5 mb-2"><li><strong>Wavelength ($\\lambda$):</strong> Increasing $\\lambda$ (redder light) increases $\\Delta y$.</li><li><strong>Distance ($D$):</strong> Increasing the screen distance $D$ increases $\\Delta y$.</li><li><strong>Slit Separation ($a$):</strong> Decreasing $a$ increases $\\Delta y$.</li></ul>',
                 'title': "Young's Double-Slit Experiment",
                 'controls.title': 'Parameters',
                 'controls.wavelength': 'Wavelength ($\\lambda$)',
@@ -1164,6 +1186,10 @@
             },
             'zh-hk': {
                 'nav.back': '返回首頁',
+                'schematic.laser': '激光',
+                'schematic.topdown': '俯視圖',
+                'ai.loading': '正在產生解釋…',
+                'ai.explainHtml': '<p class="mb-2"><strong>條紋間距 ($\\Delta y$)：</strong></p><p class="mb-2">公式為 $\\Delta y = \\frac{\\lambda D}{a}$。各因素如何改變圖樣：</p><ul class="list-disc pl-5 mb-2"><li><strong>波長 ($\\lambda$)：</strong>增大 $\\lambda$（偏紅）會增大 $\\Delta y$。</li><li><strong>距離 ($D$)：</strong>增大屏距 $D$ 會增大 $\\Delta y$。</li><li><strong>狹縫間距 ($a$)：</strong>減小 $a$ 會增大 $\\Delta y$。</li></ul>',
                 'title': '楊氏雙狹縫實驗',
                 'controls.title': '參數設置',
                 'controls.wavelength': '波長 ($\\lambda$)',
@@ -1206,25 +1232,83 @@
                 'challenge.statusSolved': '完成！',
                 'challenge.hintHtml': '<p>使用 $\\Delta y = \\lambda D / a$。要<b>增大</b> $\\Delta y$：增大 $\\lambda$（偏紅）、增大 $D$，或<b>減小</b> $a$。</p>',
                 'challenge.successHtml': '<p><b>做得好！</b>你已令 $\\Delta y &gt; 3\\,\\mathrm{mm}$。</p><p>由 $\\Delta y = \\lambda D / a$：波長愈長、屏距愈大、縫距愈小，條紋都會愈寬。</p>'
+            },
+            'zh-cn': {
+                'nav.back': '返回首页',
+                'schematic.laser': '激光',
+                'schematic.topdown': '俯视图',
+                'ai.loading': '正在生成解释…',
+                'ai.explainHtml': '<p class="mb-2"><strong>条纹间距 ($\\Delta y$)：</strong></p><p class="mb-2">公式为 $\\Delta y = \\frac{\\lambda D}{a}$。各因素如何改变图样：</p><ul class="list-disc pl-5 mb-2"><li><strong>波长 ($\\lambda$)：</strong>增大 $\\lambda$（偏红）会增大 $\\Delta y$。</li><li><strong>距离 ($D$)：</strong>增大屏距 $D$ 会增大 $\\Delta y$。</li><li><strong>狭缝间距 ($a$)：</strong>减小 $a$ 会增大 $\\Delta y$。</li></ul>',
+                'title': '杨氏双缝实验',
+                'controls.title': '参数设置',
+                'controls.wavelength': '波长 ($\\lambda$)',
+                'controls.slit': '狭缝间距 ($a$)',
+                'controls.distance': '屏幕距离 ($D$)',
+                'pattern.fringe': '条纹间距 ($\\Delta y$)',
+                'graph.title': '强度分布',
+                'explanation.text': '公式',
+                'explanation.question': '试回答问题 (a)(i)：如何增加 $\\Delta y$？',
+                'button.explain': '解释此概念',
+                'data.title': '结果',
+                'ai.title': 'AI 物理导师',
+                'three.title': '3D 光学实验台',
+                'three.hint': '拖曳旋转 • 滚轮缩放',
+                'legend.light': '光束',
+                'legend.slit': '狭缝',
+                'legend.screen': '屏幕',
+                'controls.resetView': '重置视角',
+                'controls.presetWide': '宽条纹',
+                'controls.presetDense': '密条纹',
+                'probe.hint': '拖曳紫色标记，探测屏幕上某一点。',
+                'probe.y': '位置 $y$',
+                'probe.path': '路径差 $\\Delta L$',
+                'probe.phase': '相位差',
+                'probe.intensity': '强度 $I/I_0$',
+                'probe.order': '最接近级数 $n$',
+                'probe.type': '条纹类型',
+                'probe.bright': '亮纹',
+                'probe.dark': '暗纹',
+                'challenge.badge': '挑战',
+                'challenge.title': '令 $\\Delta y > 3.00\\,\\mathrm{mm}$',
+                'challenge.desc': '只用滑杆调校参数，使条纹间距达标。',
+                'challenge.current': '目前 $\\Delta y$',
+                'challenge.target': '目标：3.00 mm',
+                'challenge.start': '开始挑战',
+                'challenge.hint': '显示提示',
+                'challenge.reset': '重设参数',
+                'challenge.statusIdle': '未开始',
+                'challenge.statusActive': '进行中',
+                'challenge.statusSolved': '完成！',
+                'challenge.hintHtml': '<p>使用 $\\Delta y = \\lambda D / a$。要<b>增大</b> $\\Delta y$：增大 $\\lambda$（偏红）、增大 $D$，或<b>减小</b> $a$。</p>',
+                'challenge.successHtml': '<p><b>做得好！</b>你已令 $\\Delta y &gt; 3\\,\\mathrm{mm}$。</p><p>由 $\\Delta y = \\lambda D / a$：波长愈长、屏距愈大、缝距愈小，条纹都会愈宽。</p>'
             }
         };
+        if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
 
-        function setLanguage(lang) {
-            currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
+        function t(key) {
+            const bundle = window.PhysicsI18n
+                ? PhysicsI18n.resolve(translations, currentLang)
+                : (translations[currentLang] || translations.en || {});
+            if (bundle && bundle[key] !== undefined) return bundle[key];
+            return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+        }
+
+        function setLanguage(lang, persist = true) {
+            currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+            if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+            else if (persist) localStorage.setItem('preferred_language', currentLang);
             document.querySelectorAll('[data-i18n]').forEach(el => {
                 const key = el.getAttribute('data-i18n');
-                if (translations[lang] && translations[lang][key]) {
-                    el.textContent = translations[lang][key];
-                }
+                const val = t(key);
+                if (val) el.textContent = val;
             });
             document.querySelectorAll('.lang-btn').forEach((btn) => {
-                const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+                const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
                 btn.classList.toggle('bg-blue-600', active);
                 btn.classList.toggle('text-white', active);
                 btn.classList.toggle('text-slate-600', !active);
             });
-            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
             updateProbeReadouts();
             updateChallengeUI();
             if (window.MathJax) MathJax.typesetPromise();
@@ -1263,8 +1347,9 @@
         initThreeScene();
         attachProbeControls();
         updateSimulation();
-        setLanguage(currentLang);
-        animate();
+        setLanguage(currentLang, false);
+        lastTs = null;
+        requestAnimationFrame(animate);
     </script>
 
     <!-- Practice Questions Widget -->

@@ -16,17 +16,19 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
+    input[type="range"] { min-height: 44px; }
   </style>
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 text-slate-800">
   <header class="max-w-7xl mx-auto px-4 py-4">
     <div class="flex items-center justify-between gap-3">
-      <a href="index.html" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700">
-        <span>←</span><span data-i18n="back">Back to Topics</span>
+      <a href="index.html#optics" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700">
+        <span>←</span><span data-i18n="back">Back to Optics</span>
       </a>
       <div class="flex gap-2">
         <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" data-lang="en" onclick="updateLanguage('en')">EN</button>
         <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" data-lang="zh-hk" onclick="updateLanguage('zh-hk')">繁</button>
+        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" data-lang="zh-cn" onclick="updateLanguage('zh-cn')">简</button>
       </div>
     </div>
   </header>
@@ -37,11 +39,11 @@
       <p class="mt-3 text-slate-600" data-i18n="subtitle">All ray behavior is rendered in 3D with transparent media blocks and dynamic ray vectors.</p>
     </section>
 
-    <section class="mt-6 grid xl:grid-cols-[1.4fr_1fr] gap-5" sim-shell>
+    <section class="mt-6 grid xl:grid-cols-[1.4fr_1fr] gap-5 sim-shell">
       <article class="sim-viewport bg-white rounded-3xl border border-slate-200 p-4 shadow-lg shadow-blue-100/30">
-        <div class="relative rounded-2xl border border-slate-200 overflow-hidden" style="touch-action:none">
-          <canvas id="sceneCanvas" data-gl-host width="1180" height="640" class="w-full h-[340px] md:h-[480px] cursor-grab active:cursor-grabbing bg-slate-50"></canvas>
-          <div class="absolute bottom-3 right-3 bg-slate-900/75 text-white text-xs px-3 py-1.5 rounded-full pointer-events-none" data-i18n="camHint">Drag to rotate • Pinch to zoom</div>
+        <div class="relative rounded-2xl border border-slate-200 overflow-hidden" style="touch-action:none" data-gl-host data-gl-topic="optics" data-gl-back="index.html#optics">
+          <canvas id="sceneCanvas" width="1180" height="640" class="w-full h-[340px] md:h-[480px] cursor-grab active:cursor-grabbing bg-slate-50"></canvas>
+          <div class="absolute bottom-3 right-3 hidden sm:block bg-slate-900/75 text-white text-xs px-3 py-1.5 rounded-full pointer-events-none" data-i18n="camHint">Drag to rotate • Pinch to zoom</div>
           <div class="absolute bottom-3 left-3 flex flex-wrap gap-2 text-[11px] pointer-events-none">
             <span class="bg-white/90 text-red-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.incident">Incident</span>
             <span class="bg-white/90 text-green-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.refracted">Refracted</span>
@@ -54,7 +56,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-4">
           <div class="flex justify-between items-center mb-3">
             <h2 class="font-semibold text-slate-900" data-i18n="controls">Controls</h2>
-            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:text-blue-700" data-i18n="reset">Reset</button>
+            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:text-blue-700 min-h-[44px] px-2" data-i18n="reset">Reset</button>
           </div>
           <label class="block text-sm text-slate-700" for="n1"><span data-i18n="n1">Upper medium n₁</span>: <span id="n1Out" class="font-semibold text-blue-600">1.00</span></label>
           <input id="n1" type="range" min="1.00" max="2.20" step="0.01" value="1.00" class="w-full accent-blue-600 mb-3" />
@@ -63,9 +65,9 @@
           <label class="block text-sm text-slate-700" for="angle"><span data-i18n="incidence">Incidence i (°)</span>: <span id="angleOut" class="font-semibold text-blue-600">35.0</span></label>
           <input id="angle" type="range" min="0" max="89" step="0.1" value="35" class="w-full accent-blue-600 mb-3" />
           <label class="block text-sm text-slate-700" for="mode"><span data-i18n="mode">View mode</span></label>
-          <select id="mode" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
-            <option value="interface">Interface</option>
-            <option value="fiber">Fiber path</option>
+          <select id="mode" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white min-h-[44px]">
+            <option value="interface" data-i18n="mode.interface">Interface</option>
+            <option value="fiber" data-i18n="mode.fiber">Fiber path</option>
           </select>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 p-4 text-sm">
@@ -100,86 +102,21 @@
 
     const canvas = document.getElementById('sceneCanvas');
     const resetBtn = document.getElementById('resetBtn');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf8fafc);
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-
+    let scene, camera, renderer;
+    let upperMedium, lowerMedium, normalLine;
+    let incidentRay, refractedRay, reflectedRay, fiberTube, fiberRay;
     let camRadius = 15.2, camTheta = 0.4, camPhi = 1.05;
     const defaultCam = { radius: 15.2, theta: 0.4, phi: 1.05 };
-    function updateCameraFromSpherical() {
-      camera.position.set(
-        camRadius * Math.sin(camPhi) * Math.sin(camTheta),
-        camRadius * Math.cos(camPhi),
-        camRadius * Math.sin(camPhi) * Math.cos(camTheta)
-      );
-      camera.lookAt(0, -0.5, 0);
-    }
-    updateCameraFromSpherical();
-
-    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
-    const key = new THREE.DirectionalLight(0xffffff, 0.85);
-    key.position.set(9, 11, 8);
-    scene.add(key);
-
-    const upperMedium = new THREE.Mesh(
-      new THREE.BoxGeometry(10, 0.06, 7),
-      new THREE.MeshStandardMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.42 })
-    );
-    upperMedium.position.y = 0.03;
-    scene.add(upperMedium);
-
-    const lowerMedium = new THREE.Mesh(
-      new THREE.BoxGeometry(10, 5, 7),
-      new THREE.MeshStandardMaterial({ color: 0xbbf7d0, transparent: true, opacity: 0.38 })
-    );
-    lowerMedium.position.y = -2.47;
-    scene.add(lowerMedium);
-
-    const normalLine = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 4, 0), new THREE.Vector3(0, -4, 0)]),
-      new THREE.LineBasicMaterial({ color: 0x64748b })
-    );
-    scene.add(normalLine);
-
-    function makeRay(color) {
-      return new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-        new THREE.LineBasicMaterial({ color, linewidth: 3 })
-      );
-    }
-
-    const incidentRay = makeRay(0xdc2626);
-    const refractedRay = makeRay(0x16a34a);
-    const reflectedRay = makeRay(0x9333ea);
-    scene.add(incidentRay, refractedRay, reflectedRay);
-
-    const fiberTube = new THREE.Mesh(
-      new THREE.BoxGeometry(8, 1.2, 1.2),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.3 })
-    );
-    fiberTube.position.set(0, -1.8, 2.2);
-    scene.add(fiberTube);
-
-    const fiberRay = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-      new THREE.LineBasicMaterial({ color: 0xf97316 })
-    );
-    scene.add(fiberRay);
-
-    function updateSize() {
-      const rect = canvas.getBoundingClientRect();
-      const w = Math.max(320, Math.floor(rect.width));
-      const h = Math.max(240, Math.floor(rect.height));
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    }
+    let lastTs = null;
+    let pulseTime = 0;
+    let currentLang = 'en';
+    let raysDirty = true;
+    const FIBER_MAX = 48;
+    const fiberPositions = new Float32Array(FIBER_MAX * 3);
 
     const translations = {
       en: {
-        back: 'Back to Topics',
+        back: 'Back to Optics',
         title: '3D Refraction, Critical Angle and TIR Studio',
         subtitle: 'All ray behavior is rendered in 3D with transparent media blocks and dynamic ray vectors.',
         controls: 'Controls',
@@ -187,6 +124,8 @@
         n2: 'Lower medium n₂',
         incidence: 'Incidence i (°)',
         mode: 'View mode',
+        'mode.interface': 'Interface',
+        'mode.fiber': 'Fiber path',
         readings: 'Readings',
         refracted: 'Refracted r',
         critical: 'Critical c',
@@ -200,7 +139,7 @@
         'legend.reflected': 'Reflected'
       },
       'zh-hk': {
-        back: '返回主題頁',
+        back: '返回光學',
         title: '3D 折射、臨界角與全內反射模擬',
         subtitle: '所有光線行為均以 3D 透明介質與動態向量呈現。',
         controls: '控制面板',
@@ -208,6 +147,8 @@
         n2: '下層介質 n₂',
         incidence: '入射角 i (°)',
         mode: '顯示模式',
+        'mode.interface': '界面',
+        'mode.fiber': '光纖路徑',
         readings: '讀數',
         refracted: '折射角 r',
         critical: '臨界角 c',
@@ -219,11 +160,76 @@
         'legend.incident': '入射',
         'legend.refracted': '折射',
         'legend.reflected': '反射'
+      },
+      'zh-cn': {
+        back: '返回光学',
+        title: '3D 折射、临界角与全内反射模拟',
+        subtitle: '所有光线行为均以 3D 透明介质与动态向量呈现。',
+        controls: '控制面板',
+        n1: '上层介质 n₁',
+        n2: '下层介质 n₂',
+        incidence: '入射角 i (°)',
+        mode: '显示模式',
+        'mode.interface': '界面',
+        'mode.fiber': '光纤路径',
+        readings: '读数',
+        refracted: '折射角 r',
+        critical: '临界角 c',
+        tir: '全内反射',
+        yes: '是',
+        no: '否',
+        reset: '重设',
+        camHint: '拖曳旋转 • 双指缩放',
+        'legend.incident': '入射',
+        'legend.refracted': '折射',
+        'legend.reflected': '反射'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
 
-    function getLang() {
-      return document.documentElement.lang === 'zh-HK' ? 'zh-hk' : 'en';
+    function t(key) {
+      const bundle = window.PhysicsI18n
+        ? PhysicsI18n.resolve(translations, currentLang)
+        : (translations[currentLang] || translations.en || {});
+      if (bundle && bundle[key] !== undefined) return bundle[key];
+      return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+    }
+
+    function updateCameraFromSpherical() {
+      if (!camera) return;
+      camera.position.set(
+        camRadius * Math.sin(camPhi) * Math.sin(camTheta),
+        camRadius * Math.cos(camPhi),
+        camRadius * Math.sin(camPhi) * Math.cos(camTheta)
+      );
+      camera.lookAt(0, -0.5, 0);
+    }
+
+    function makeRay(color) {
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+      return new THREE.Line(geom, new THREE.LineBasicMaterial({ color, linewidth: 3, transparent: true }));
+    }
+
+    function setLinePoints(line, p1, p2) {
+      const arr = line.geometry.attributes.position.array;
+      arr[0] = p1.x; arr[1] = p1.y; arr[2] = p1.z;
+      arr[3] = p2.x; arr[4] = p2.y; arr[5] = p2.z;
+      line.geometry.attributes.position.needsUpdate = true;
+      line.geometry.computeBoundingSphere();
+    }
+
+    function setPolyline(line, points) {
+      const arr = line.geometry.attributes.position.array;
+      const n = Math.min(points.length, FIBER_MAX);
+      for (let i = 0; i < n; i += 1) {
+        arr[i * 3] = points[i].x;
+        arr[i * 3 + 1] = points[i].y;
+        arr[i * 3 + 2] = points[i].z;
+      }
+      line.geometry.setDrawRange(0, n);
+      line.geometry.attributes.position.needsUpdate = true;
+      line.geometry.computeBoundingSphere();
     }
 
     function compute() {
@@ -232,62 +238,129 @@
       const iDeg = Number(controls.angle.value);
       const iRad = (iDeg * Math.PI) / 180;
       const sinr = (n1 / n2) * Math.sin(iRad);
-      const hasRefracted = sinr <= 1;
-      const rDeg = hasRefracted ? (Math.asin(sinr) * 180) / Math.PI : null;
-      const cDeg = n1 > n2 ? (Math.asin(n2 / n1) * 180) / Math.PI : null;
-      const isTIR = cDeg !== null && iDeg > cDeg;
+      const isTIR = sinr >= 1 - 1e-9;
+      const rDeg = isTIR ? 90 : (Math.asin(Math.min(1, Math.max(-1, sinr))) * 180) / Math.PI;
+      const cDeg = n1 > n2 ? (Math.asin(Math.min(1, n2 / n1)) * 180) / Math.PI : null;
       return { n1, n2, iDeg, iRad, sinr, rDeg, cDeg, isTIR };
     }
 
-    function setLinePoints(line, p1, p2) {
-      line.geometry.setFromPoints([p1, p2]);
-      line.geometry.attributes.position.needsUpdate = true;
-    }
-
     function updateOutputs() {
-      const t = translations[getLang()];
       const d = compute();
       out.n1Out.textContent = d.n1.toFixed(2);
       out.n2Out.textContent = d.n2.toFixed(2);
       out.angleOut.textContent = d.iDeg.toFixed(1);
-      out.sinrOut.textContent = d.sinr.toFixed(3);
-      out.rOut.textContent = d.rDeg === null ? '--' : `${d.rDeg.toFixed(1)}°`;
+      out.sinrOut.textContent = Math.min(d.sinr, 9.999).toFixed(3);
+      out.rOut.textContent = d.isTIR ? '90.0°' : `${d.rDeg.toFixed(1)}°`;
       out.cOut.textContent = d.cDeg === null ? '--' : `${d.cDeg.toFixed(1)}°`;
-      out.tirOut.textContent = d.isTIR ? t.yes : t.no;
+      out.tirOut.textContent = d.isTIR ? t('yes') : t('no');
+      raysDirty = true;
     }
 
-    function updateRays(timeSec) {
+    function snellRefract(nFrom, nTo, iFromNormal) {
+      const sinT = (nFrom / nTo) * Math.sin(iFromNormal);
+      if (sinT >= 1 - 1e-9) return null;
+      return Math.asin(Math.min(1, Math.max(-1, sinT)));
+    }
+
+    function buildFiberPath(d) {
+      const points = [];
+      const xMin = -3.8;
+      const xMax = 4.2;
+      const yC = -1.8;
+      const halfH = 0.6;
+      const yTop = yC + halfH;
+      const yBot = yC - halfH;
+      const z = 2.2;
+      const nCore = d.n1;
+      const nClad = d.n2;
+      const nAir = 1.0;
+
+      // Slider i is the launch angle in air relative to the fiber axis.
+      const launchAir = d.iRad;
+      const rCore = snellRefract(nAir, nCore, launchAir);
+      const thetaAxis = rCore === null ? Math.PI / 2 : rCore;
+      let x = xMin;
+      let y = yC;
+      let dirX = Math.cos(thetaAxis);
+      let dirY = Math.sin(thetaAxis);
+      if (dirX < 1e-6) dirX = 1e-6;
+      points.push(new THREE.Vector3(x, y, z));
+
+      const cWall = nCore > nClad ? Math.asin(Math.min(1, nClad / nCore)) : null;
+
+      for (let bounce = 0; bounce < FIBER_MAX - 2; bounce += 1) {
+        const hitTop = dirY > 1e-8;
+        const hitBot = dirY < -1e-8;
+        let tWall = Infinity;
+        let wallY = y;
+        if (hitTop) {
+          tWall = (yTop - y) / dirY;
+          wallY = yTop;
+        } else if (hitBot) {
+          tWall = (yBot - y) / dirY;
+          wallY = yBot;
+        }
+        const tEnd = (xMax - x) / dirX;
+        if (tEnd <= tWall) {
+          points.push(new THREE.Vector3(xMax, y + dirY * tEnd, z));
+          break;
+        }
+        const xHit = x + dirX * tWall;
+        if (xHit >= xMax) {
+          points.push(new THREE.Vector3(xMax, y + dirY * tEnd, z));
+          break;
+        }
+        points.push(new THREE.Vector3(xHit, wallY, z));
+        const iWall = Math.atan2(Math.abs(dirX), Math.abs(dirY));
+        const tir = cWall !== null && iWall >= cWall - 1e-9;
+        if (tir) {
+          dirY = -dirY;
+          x = xHit;
+          y = wallY;
+        } else {
+          const rClad = snellRefract(nCore, nClad, iWall);
+          const outSign = wallY > yC ? 1 : -1;
+          const refr = rClad === null ? Math.PI / 2 : rClad;
+          const ox = Math.sin(refr);
+          const oy = outSign * Math.cos(refr);
+          points.push(new THREE.Vector3(xHit + ox * 1.4, wallY + oy * 1.4, z));
+          break;
+        }
+      }
+      return points;
+    }
+
+    function updateRays() {
       const d = compute();
       const modeFiber = controls.mode.value === 'fiber';
-
       const origin = new THREE.Vector3(0, 0, 0);
       const L = 5.8;
-      const pulse = 0.2 + 0.8 * (0.5 + 0.5 * Math.sin(timeSec * 2.2));
 
       if (!modeFiber) {
         upperMedium.visible = true;
         lowerMedium.visible = true;
         normalLine.visible = true;
         incidentRay.visible = true;
-        refractedRay.visible = true;
-        reflectedRay.visible = d.isTIR;
+        refractedRay.visible = !d.isTIR;
+        const showPartial = Math.abs(d.n1 - d.n2) > 1e-6;
+        reflectedRay.visible = d.isTIR || showPartial;
         fiberTube.visible = false;
         fiberRay.visible = false;
 
         const inDir = new THREE.Vector3(-Math.sin(d.iRad), Math.cos(d.iRad), 0).normalize();
-        const inStart = origin.clone().add(inDir.clone().multiplyScalar(-L));
-        const inEnd = origin.clone().add(inDir.clone().multiplyScalar(-0.2 * pulse));
-        setLinePoints(incidentRay, inStart, inEnd);
+        const inStart = origin.clone().addScaledVector(inDir, L);
+        setLinePoints(incidentRay, inStart, origin);
+
+        const reflDir = new THREE.Vector3(Math.sin(d.iRad), Math.cos(d.iRad), 0).normalize();
+        setLinePoints(reflectedRay, origin, origin.clone().addScaledVector(reflDir, L));
+        reflectedRay.material.opacity = d.isTIR ? 1 : 0.35;
 
         if (d.isTIR) {
-          const reflDir = new THREE.Vector3(Math.sin(d.iRad), Math.cos(d.iRad), 0).normalize();
-          setLinePoints(reflectedRay, origin, origin.clone().add(reflDir.multiplyScalar(L)));
           setLinePoints(refractedRay, origin, origin);
         } else {
-          const rRad = (d.rDeg || 0) * Math.PI / 180;
+          const rRad = (d.rDeg * Math.PI) / 180;
           const refrDir = new THREE.Vector3(Math.sin(rRad), -Math.cos(rRad), 0).normalize();
-          setLinePoints(refractedRay, origin, origin.clone().add(refrDir.multiplyScalar(L)));
-          setLinePoints(reflectedRay, origin, origin);
+          setLinePoints(refractedRay, origin, origin.clone().addScaledVector(refrDir, L));
         }
       } else {
         upperMedium.visible = false;
@@ -298,38 +371,107 @@
         reflectedRay.visible = false;
         fiberTube.visible = true;
         fiberRay.visible = true;
-
-        const points = [];
-        const seg = 16;
-        let x = -3.8;
-        let y = -1.8;
-        let z = 2.2;
-        let dirY = 0.16 + Math.sin((d.iDeg * Math.PI) / 180) * 0.28;
-        for (let i = 0; i < seg; i += 1) {
-          points.push(new THREE.Vector3(x, y, z));
-          x += 0.5;
-          y += dirY;
-          if (y > -1.25 || y < -2.35) dirY *= -1;
-        }
-        points.push(new THREE.Vector3(4.2, y, z));
-        fiberRay.geometry.setFromPoints(points);
+        setPolyline(fiberRay, buildFiberPath(d));
       }
+      raysDirty = false;
     }
 
-    function updateLanguage(lang) {
-      (window.PhysicsI18n ? PhysicsI18n.set(lang) : localStorage.setItem('preferred_language', lang));
+    function updateSize() {
+      if (!renderer || !camera || !canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(1, Math.floor(rect.width));
+      const h = Math.max(1, Math.floor(rect.height));
+      if (w <= 0 || h <= 0) return;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+
+    function updateLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      else if (persist) localStorage.setItem('preferred_language', currentLang);
       document.querySelectorAll('[data-i18n]').forEach((node) => {
         const key = node.getAttribute('data-i18n');
-        if (translations[lang] && translations[lang][key]) node.textContent = translations[lang][key];
+        const val = t(key);
+        if (val) node.textContent = val;
       });
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('.lang-btn').forEach((btn) => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('text-slate-600', !active);
       });
       updateOutputs();
+    }
+
+    function initThree() {
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.checkThree && !PhysicsGlOverlay.checkThree()) return false;
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
+      try {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xf8fafc);
+        camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        updateCameraFromSpherical();
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+        const key = new THREE.DirectionalLight(0xffffff, 0.85);
+        key.position.set(9, 11, 8);
+        scene.add(key);
+
+        upperMedium = new THREE.Mesh(
+          new THREE.BoxGeometry(10, 5, 7),
+          new THREE.MeshStandardMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.28 })
+        );
+        upperMedium.position.y = 2.5;
+        scene.add(upperMedium);
+
+        lowerMedium = new THREE.Mesh(
+          new THREE.BoxGeometry(10, 5, 7),
+          new THREE.MeshStandardMaterial({ color: 0xbbf7d0, transparent: true, opacity: 0.38 })
+        );
+        lowerMedium.position.y = -2.5;
+        scene.add(lowerMedium);
+
+        normalLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 4, 0), new THREE.Vector3(0, -4, 0)]),
+          new THREE.LineBasicMaterial({ color: 0x64748b })
+        );
+        scene.add(normalLine);
+
+        incidentRay = makeRay(0xdc2626);
+        refractedRay = makeRay(0x16a34a);
+        reflectedRay = makeRay(0x9333ea);
+        scene.add(incidentRay, refractedRay, reflectedRay);
+
+        fiberTube = new THREE.Mesh(
+          new THREE.BoxGeometry(8, 1.2, 1.2),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.3 })
+        );
+        fiberTube.position.set(0, -1.8, 2.2);
+        scene.add(fiberTube);
+
+        const fiberGeom = new THREE.BufferGeometry();
+        fiberGeom.setAttribute('position', new THREE.BufferAttribute(fiberPositions, 3));
+        fiberGeom.setDrawRange(0, 2);
+        fiberRay = new THREE.Line(fiberGeom, new THREE.LineBasicMaterial({ color: 0xf97316 }));
+        scene.add(fiberRay);
+
+        updateSize();
+        updateRays();
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+        return true;
+      } catch (err) {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError(err);
+        return false;
+      }
     }
 
     Object.values(controls).forEach((el) => el.addEventListener('input', updateOutputs));
@@ -342,6 +484,8 @@
       camRadius = defaultCam.radius;
       camTheta = defaultCam.theta;
       camPhi = defaultCam.phi;
+      lastTs = null;
+      pulseTime = 0;
       updateCameraFromSpherical();
       updateOutputs();
     });
@@ -396,28 +540,32 @@
     }, { passive: false });
     canvas.addEventListener('touchend', () => { isCamDrag = false; pinchDist = null; });
 
-    updateSize();
-    updateOutputs();
-    updateLanguage((window.PhysicsI18n ? PhysicsI18n.get() : 'en'));
-
-    function tick(ms) {
-      const t = ms * 0.001;
-      updateRays(t);
-      // Soft pulse on ray materials
-      const pulse = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(t * 3));
+    function tick(ts) {
+      requestAnimationFrame(tick);
+      if (!renderer) return;
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
+      pulseTime += dt;
+      if (raysDirty) updateRays();
+      const pulse = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(pulseTime * 3));
       incidentRay.material.opacity = pulse;
       refractedRay.material.opacity = pulse;
-      reflectedRay.material.opacity = pulse;
-      incidentRay.material.transparent = true;
-      refractedRay.material.transparent = true;
-      reflectedRay.material.transparent = true;
+      if (compute().isTIR || controls.mode.value === 'fiber') {
+        reflectedRay.material.opacity = pulse;
+      }
       renderer.render(scene, camera);
-      requestAnimationFrame(tick);
     }
-    requestAnimationFrame(tick);
+
+    currentLang = window.PhysicsI18n ? PhysicsI18n.get() : 'en';
+    if (initThree()) {
+      updateLanguage(currentLang, false);
+      requestAnimationFrame(tick);
+    } else {
+      updateLanguage(currentLang, false);
+    }
   </script>
 
-    <!-- Practice Questions Widget -->
     <script src="practice_questions.js"></script>
     <script src="practice_questions_data.js"></script>
     <script>initPracticeQuestions('refraction_critical_angle');</script>
