@@ -18,9 +18,10 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
-    #three-container { width: 100%; height: 520px; cursor: grab; touch-action: none; }
+    #three-container { width: 100%; height: min(520px, 62vh); cursor: grab; touch-action: none; }
     #three-container:active { cursor: grabbing; }
     .glass { background: rgba(255,255,255,0.85); backdrop-filter: blur(12px); }
+    input[type="range"] { min-height: 44px; }
   </style>
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 text-slate-800">
@@ -83,7 +84,7 @@
             <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-red-600" data-i18n="legend.force">F — Forces</span>
             <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-slate-800" data-i18n="legend.resultant">R — Resultant</span>
           </div>
-          <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint.camera">Drag to rotate • Scroll / pinch zoom</div>
+          <div class="absolute bottom-4 right-4 hidden sm:block bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint.camera">Drag to rotate • Scroll / pinch zoom</div>
         </div>
       </div>
     </div>
@@ -101,7 +102,8 @@
         'physics.desc': 'Resolve each force into components, then sum. Head-to-tail places vectors tip-to-tail; the closing side is the resultant.',
         'legend.force': 'F — Forces', 'legend.resultant': 'R — Resultant',
         'hint.camera': 'Drag to rotate • Scroll / pinch zoom',
-        'force.mag': 'Magnitude (N)', 'force.ang': 'Angle (°)'
+        'force.mag': 'Magnitude (N)', 'force.ang': 'Angle (°)',
+        'axis.x': '+x', 'axis.y': '+y'
       },
       zh: {
         'nav.back': '返回首頁', 'page.title': '力的向量合成',
@@ -112,7 +114,8 @@
         'physics.desc': '將各力分解為分量後相加。頭尾連接法把向量首尾相接，閉合邊即為合力。',
         'legend.force': 'F — 分力', 'legend.resultant': 'R — 合力',
         'hint.camera': '拖曳旋轉 • 滾輪／雙指縮放',
-        'force.mag': '大小 (N)', 'force.ang': '角度 (°)'
+        'force.mag': '大小 (N)', 'force.ang': '角度 (°)',
+        'axis.x': '+x', 'axis.y': '+y'
       },
       cn: {
         'nav.back': '返回首页', 'page.title': '力的向量合成',
@@ -123,7 +126,8 @@
         'physics.desc': '将各力分解为分量后相加。头尾连接法把向量首尾相接，闭合边即为合力。',
         'legend.force': 'F — 分力', 'legend.resultant': 'R — 合力',
         'hint.camera': '拖曳旋转 • 滚轮／双指缩放',
-        'force.mag': '大小 (N)', 'force.ang': '角度 (°)'
+        'force.mag': '大小 (N)', 'force.ang': '角度 (°)',
+        'axis.x': '+x', 'axis.y': '+y'
       }
     };
 
@@ -133,20 +137,22 @@
 
     function t(key) { return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[key] : translations[currentLang]?.[key]) ?? translations.en?.[key] ?? key; }
 
-    function setLanguage(lang) {
-      currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' || lang === 'zh' ? 'zh-HK' : lang === 'zh-cn' || lang === 'cn' ? 'zh-CN' : 'en');
+    function setLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
-        const val = (window.PhysicsI18n ? PhysicsI18n.resolve(translations, lang)[key] : translations[lang]?.[key]);
+        const val = t(key);
         if (val) el.textContent = val;
       });
       document.querySelectorAll('.lang-btn').forEach((btn) => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
       });
       buildForceUI();
+      refreshAxisLabels();
       if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
     }
 
@@ -161,8 +167,11 @@
     const container = document.getElementById('three-container');
     let scene, camera, renderer;
     let arrowGroup, compGroup, httGroup, resultantArrow;
+    let axisXArrow, axisYArrow, axisXLabel, axisYLabel;
     let isCameraDrag = false, startCamX, startCamY;
     let camTheta = 0.4, camPhi = 1.1, camRadius = 28;
+    let lastTs = null;
+    let rafId = null;
 
     function updateCameraFromSpherical() {
       camera.position.x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
@@ -216,13 +225,49 @@
       container.addEventListener('touchend', () => { lastTouchX = lastTouchY = lastTouchDist = null; });
     }
 
+    function makeAxisLabel(text) {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 36px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, 64, 34);
+      const tex = new THREE.CanvasTexture(c);
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      spr.scale.set(1.4, 0.7, 1);
+      spr.userData.canvas = c;
+      spr.userData.ctx = ctx;
+      spr.userData.tex = tex;
+      return spr;
+    }
+
+    function refreshAxisLabels() {
+      if (!axisXLabel || !axisYLabel) return;
+      [[axisXLabel, t('axis.x')], [axisYLabel, t('axis.y')]].forEach(([spr, text]) => {
+        const ctx = spr.userData.ctx;
+        ctx.clearRect(0, 0, 128, 64);
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 36px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 64, 34);
+        spr.userData.tex.needsUpdate = true;
+      });
+    }
+
     function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0xf1f5f9);
-      camera = new THREE.PerspectiveCamera(45, container.offsetWidth / container.offsetHeight, 0.1, 200);
+      camera = new THREE.PerspectiveCamera(45, container.offsetWidth / Math.max(1, container.offsetHeight), 0.1, 200);
       renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(container.offsetWidth, container.offsetHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       container.appendChild(renderer.domElement);
 
       scene.add(new THREE.AmbientLight(0xffffff, 0.7));
@@ -239,8 +284,16 @@
       scene.add(floor);
       scene.add(new THREE.GridHelper(40, 40, 0xcbd5e1, 0xe2e8f0));
 
-      const axes = new THREE.AxesHelper(2);
-      scene.add(axes);
+      // Force plane is XZ: +x → +X, +y → −Z. Label those floor axes.
+      axisXArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0.02, 0), 3.2, 0x475569, 0.28, 0.16);
+      axisYArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0.02, 0), 3.2, 0x475569, 0.28, 0.16);
+      scene.add(axisXArrow, axisYArrow);
+      axisXLabel = makeAxisLabel('+x');
+      axisYLabel = makeAxisLabel('+y');
+      axisXLabel.position.set(3.6, 0.25, 0);
+      axisYLabel.position.set(0, 0.25, -3.6);
+      scene.add(axisXLabel, axisYLabel);
+      refreshAxisLabels();
 
       arrowGroup = new THREE.Group();
       compGroup = new THREE.Group();
@@ -253,14 +306,32 @@
       updateCameraFromSpherical();
       setupCameraControls();
       updateSimulation();
-      animate();
+      lastTs = null;
+      rafId = requestAnimationFrame(animate);
+      return true;
+    }
+
+    function disposeObject(obj) {
+      obj.traverse((child) => {
+        const isArrowPart = child.parent && (child.parent.isArrowHelper || child.parent.type === 'ArrowHelper');
+        if (child.geometry && !isArrowPart) child.geometry.dispose();
+        if (child.material) {
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((m) => {
+            if (!m) return;
+            if (m.map && typeof m.map.dispose === 'function') m.map.dispose();
+            if (typeof m.dispose === 'function') m.dispose();
+          });
+        }
+      });
     }
 
     function clearGroup(g) {
+      if (!g) return;
       while (g.children.length) {
-        const c = g.children.pop();
-        if (c.geometry) c.geometry.dispose();
-        if (c.material) c.material.dispose();
+        const c = g.children[0];
+        g.remove(c);
+        disposeObject(c);
       }
     }
 
@@ -270,6 +341,7 @@
     }
 
     function updateSimulation() {
+      if (!arrowGroup || !compGroup || !httGroup) return;
       clearGroup(arrowGroup);
       clearGroup(compGroup);
       clearGroup(httGroup);
@@ -296,15 +368,22 @@
         }
 
         if (showComponents) {
-          const hx = new THREE.ArrowHelper(new THREE.Vector3(Math.sign(v.x) || 1, 0, 0), new THREE.Vector3(0, 0.08, 0), Math.abs(v.x) || 0.01, color, 0.3, 0.15);
-          const hz = new THREE.ArrowHelper(new THREE.Vector3(0, 0, Math.sign(v.z) || 1), new THREE.Vector3(v.x, 0.08, 0), Math.abs(v.z) || 0.01, color, 0.3, 0.15);
-          [hx, hz].forEach((a) => {
-            a.line.material.transparent = true;
-            a.cone.material.transparent = true;
-            a.line.material.opacity = 0.45;
-            a.cone.material.opacity = 0.45;
-            compGroup.add(a);
-          });
+          if (Math.abs(v.x) >= 1e-3) {
+            const hx = new THREE.ArrowHelper(new THREE.Vector3(Math.sign(v.x), 0, 0), new THREE.Vector3(0, 0.08, 0), Math.abs(v.x), color, 0.3, 0.15);
+            hx.line.material.transparent = true;
+            hx.cone.material.transparent = true;
+            hx.line.material.opacity = 0.45;
+            hx.cone.material.opacity = 0.45;
+            compGroup.add(hx);
+          }
+          if (Math.abs(v.z) >= 1e-3) {
+            const hz = new THREE.ArrowHelper(new THREE.Vector3(0, 0, Math.sign(v.z)), new THREE.Vector3(v.x, 0.08, 0), Math.abs(v.z), color, 0.3, 0.15);
+            hz.line.material.transparent = true;
+            hz.cone.material.transparent = true;
+            hz.line.material.opacity = 0.45;
+            hz.cone.material.opacity = 0.45;
+            compGroup.add(hz);
+          }
         }
 
         // Head-to-tail placement
@@ -334,7 +413,7 @@
       const ang = Math.atan2(-rz, rx) * 180 / Math.PI;
       const angN = ang < 0 ? ang + 360 : ang;
       document.getElementById('out-mag').textContent = `${Rlen.toFixed(1)} N`;
-      document.getElementById('out-ang').textContent = `${angN.toFixed(0)}°`;
+      document.getElementById('out-ang').textContent = Rlen <= 0.05 ? '—' : `${Math.round(angN) % 360}°`;
       document.getElementById('out-rx').textContent = `${rx.toFixed(1)} N`;
       document.getElementById('out-ry').textContent = `${(-rz).toFixed(1)} N`;
     }
@@ -352,9 +431,9 @@
             ${forces.length > 1 ? `<button data-rm="${i}" class="text-slate-400 hover:text-red-600 text-xs">✕</button>` : ''}
           </div>
           <div class="flex justify-between text-xs"><span>${t('force.mag')}</span><span class="font-mono font-bold text-red-600" id="mag-lab-${i}">${f.mag.toFixed(1)}</span></div>
-          <input type="range" min="1" max="20" step="0.5" value="${f.mag}" data-i="${i}" data-k="mag" class="w-full accent-red-600">
+          <input type="range" min="1" max="20" step="0.5" value="${f.mag}" data-i="${i}" data-k="mag" class="w-full accent-red-600 min-h-[44px]">
           <div class="flex justify-between text-xs"><span>${t('force.ang')}</span><span class="font-mono font-bold text-blue-600" id="ang-lab-${i}">${f.ang.toFixed(0)}°</span></div>
-          <input type="range" min="0" max="360" step="1" value="${f.ang}" data-i="${i}" data-k="ang" class="w-full accent-blue-600">
+          <input type="range" min="0" max="360" step="1" value="${f.ang}" data-i="${i}" data-k="ang" class="w-full accent-blue-600 min-h-[44px]">
         `;
         wrap.appendChild(block);
       });
@@ -377,17 +456,29 @@
       });
     }
 
-    function animate() {
-      requestAnimationFrame(animate);
+    function animate(ts) {
+      rafId = requestAnimationFrame(animate);
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (!renderer || !scene || !camera) return;
       const target = showHeadToTail ? 1 : 0;
-      httProgress += (target - httProgress) * 0.08;
+      httProgress += (target - httProgress) * (1 - Math.exp(-5 * dt));
       if (Math.abs(target - httProgress) > 0.002) updateSimulation();
       renderer.render(scene, camera);
     }
 
+    function snapToStep(value, step, min, max) {
+      const snapped = Math.round(value / step) * step;
+      return Math.min(max, Math.max(min, Number(snapped.toFixed(4))));
+    }
+
     document.getElementById('btn-add').addEventListener('click', () => {
       if (forces.length >= 5) return;
-      forces.push({ mag: 6 + Math.random() * 6, ang: Math.random() * 360 });
+      forces.push({
+        mag: snapToStep(6 + Math.random() * 6, 0.5, 1, 20),
+        ang: snapToStep(Math.random() * 360, 1, 0, 360)
+      });
       buildForceUI();
       updateSimulation();
     });
@@ -399,9 +490,10 @@
       document.getElementById('btn-comp').classList.remove('bg-blue-50', 'text-blue-600', 'border-blue-300');
       document.getElementById('btn-htt').classList.remove('bg-blue-50', 'text-blue-600', 'border-blue-300');
       camTheta = 0.4; camPhi = 1.1; camRadius = 28;
-      updateCameraFromSpherical();
+      lastTs = null;
+      if (camera) updateCameraFromSpherical();
       buildForceUI();
-      updateSimulation();
+      if (scene) updateSimulation();
     });
     document.getElementById('btn-comp').addEventListener('click', () => {
       showComponents = !showComponents;
@@ -418,14 +510,29 @@
     });
 
     window.addEventListener('resize', () => {
-      camera.aspect = container.offsetWidth / container.offsetHeight;
+      if (!camera || !renderer) return;
+      const w = container.offsetWidth;
+      const h = container.offsetHeight;
+      if (w <= 0 || h <= 0) return;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.offsetWidth, container.offsetHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
     });
 
     buildForceUI();
-    setLanguage(currentLang);
-    initThree();
+    setLanguage(currentLang, false);
+    try {
+      if (window.PhysicsGlOverlay && !PhysicsGlOverlay.checkThree()) {
+        /* overlay already showing */
+      } else {
+        initThree();
+        if (window.PhysicsGlOverlay) PhysicsGlOverlay.ready();
+      }
+    } catch (err) {
+      console.error('Force vector WebGL init failed:', err);
+      if (window.PhysicsGlOverlay) PhysicsGlOverlay.showError(err);
+    }
   </script>
 
   <script src="practice_questions.js"></script>

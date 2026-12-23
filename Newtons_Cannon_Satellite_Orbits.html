@@ -108,6 +108,7 @@
                 <button id="explain-btn" class="px-3 py-2 min-h-[44px] rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 hover:-translate-y-0.5 transition-all shadow-sm" data-i18n="modal.open">Explain</button>
                 <div class="flex gap-1 bg-slate-100 p-1 rounded-lg">
                     <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-2 rounded-md text-xs font-medium transition hover:bg-white" data-lang="zh-hk">繁</button>
+                    <button onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-2 rounded-md text-xs font-medium transition hover:bg-white" data-lang="zh-cn">简</button>
                     <button onclick="setLanguage('en')" class="lang-btn px-3 py-2 rounded-md text-xs font-medium transition hover:bg-white bg-white shadow-sm text-blue-600" data-lang="en">EN</button>
                 </div>
             </div>
@@ -144,7 +145,7 @@
                             <span data-i18n="controls.launchSpeed">Launch speed ($v$)</span>
                             <span id="v-val" class="text-green-600 font-bold font-mono">7.00 km/s</span>
                         </label>
-                        <input type="range" id="v-slider" min="1" max="16" step="0.05" value="7" class="w-full accent-green-600">
+                        <input type="range" id="v-slider" min="1" max="16" step="0.01" value="7" class="w-full accent-green-600">
                     </div>
 
                     <div>
@@ -152,7 +153,7 @@
                             <span data-i18n="controls.altitude">Launch altitude ($h$)</span>
                             <span id="h-val" class="text-blue-600 font-bold font-mono">800 km</span>
                         </label>
-                        <input type="range" id="h-slider" min="200" max="36000" step="50" value="800" class="w-full accent-blue-600">
+                        <input type="range" id="h-slider" min="200" max="36000" step="1" value="800" class="w-full accent-blue-600">
                         <p class="text-xs text-slate-500 mt-1" data-i18n="controls.altitude_hint">Exaggerated mountain for Newton's thought experiment; GEO ≈ 35 786 km.</p>
                     </div>
 
@@ -277,7 +278,7 @@
                     <div id="three-container" data-gl-host data-gl-topic="mechanics"></div>
                     <div class="absolute top-3 left-3 bg-slate-900/75 text-white text-xs font-semibold px-3 py-1 rounded-full pointer-events-none" data-i18n="three.title">Newton's mountain</div>
                     <div class="absolute top-3 right-3 bg-amber-500/90 text-white text-xs font-semibold px-3 py-1 rounded-full pointer-events-none" id="time-badge">×400</div>
-                    <div class="absolute bottom-3 right-3 bg-slate-900/80 backdrop-blur text-white px-5 py-3 rounded-full text-sm pointer-events-none" data-i18n="three.hint">Drag to rotate • pinch / scroll to zoom</div>
+                    <div class="absolute bottom-3 right-3 hidden sm:block bg-slate-900/80 backdrop-blur text-white px-5 py-3 rounded-full text-sm pointer-events-none" data-i18n="three.hint">Drag to rotate • pinch / scroll to zoom</div>
                     <div class="absolute bottom-3 left-3 flex flex-wrap gap-2 text-[11px] pointer-events-none">
                         <span class="bg-white/90 text-red-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.force">Gravity $F$</span>
                         <span class="bg-white/90 text-green-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.vel">Velocity $v$</span>
@@ -638,13 +639,17 @@
                 new THREE.CylinderGeometry(0.05, 0.07, 0.45, 12),
                 new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 })
             );
-            barrel.rotation.z = Math.PI / 2;
-            barrel.position.set(0.2, 0.08, 0);
+            barrel.rotation.z = 0;
+            barrel.position.set(0, 0.28, 0);
             cannon.add(barrel);
             scene.add(cannon);
         }
 
         function initThree() {
+            if (typeof THREE === 'undefined') {
+                if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+                return false;
+            }
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x020617);
             clock = new THREE.Clock();
@@ -696,6 +701,8 @@
             );
             earth.receiveShadow = true;
             earth.castShadow = true;
+            // Orbit lives in the XY plane, so tilt the default Y-pole onto Z and spin about Z.
+            earth.rotation.x = Math.PI / 2;
             scene.add(earth);
 
             atmosphere = new THREE.Mesh(
@@ -753,6 +760,7 @@
             relaunch();
 
             if (window.PhysicsGlOverlay) PhysicsGlOverlay.ready();
+            return true;
         }
 
         function placeMountainAndCannon() {
@@ -769,9 +777,9 @@
             cannon.rotation.z = 0;
             const barrel = cannon.children[1];
             if (barrel) {
-                barrel.rotation.z = Math.PI / 2;
+                barrel.rotation.z = 0;
                 barrel.rotation.y = 0;
-                barrel.position.set(0, 0.22, 0);
+                barrel.position.set(0, 0.28, 0);
             }
         }
 
@@ -870,14 +878,21 @@
 
             // Force / accel toward centre
             const toward = new THREE.Vector3(-body.x, -body.y, -body.z).normalize();
+            const gNow = GM / (r * r);
+            const gRef = GM / (R_EARTH * R_EARTH);
+            const fLen = THREE.MathUtils.clamp(0.45 + 1.15 * (gNow / gRef), 0.45, 2.4);
+            const aLen = THREE.MathUtils.clamp(0.35 + 0.95 * (gNow / gRef), 0.35, 2.0);
             forceArrow.position.copy(pos);
             forceArrow.setDirection(toward);
-            forceArrow.setLength(1.1, 0.28, 0.16);
+            forceArrow.setLength(fLen, 0.28, 0.16);
             forceArrow.visible = body.alive;
 
-            accArrow.position.copy(pos);
+            const side = new THREE.Vector3(-toward.y, toward.x, 0);
+            if (side.lengthSq() < 1e-8) side.set(0, 0, 1);
+            else side.normalize();
+            accArrow.position.copy(pos).addScaledVector(side, 0.22);
             accArrow.setDirection(toward);
-            accArrow.setLength(0.75, 0.2, 0.12);
+            accArrow.setLength(aLen, 0.2, 0.12);
             accArrow.visible = body.alive;
 
             if (speed > 1) {
@@ -909,6 +924,7 @@
                 el.textContent = t('challenge.wait');
                 el.setAttribute('data-i18n', 'challenge.wait');
             }
+            if (window.MathJax?.typesetPromise) MathJax.typesetPromise([el]).catch(() => {});
         }
 
         function updateReadouts() {
@@ -932,16 +948,22 @@
             }
 
             let typeKey = launchEl.typeKey;
+            let rp = Infinity;
+            if (eps < 0 && hAng > 0) {
+                rp = (hAng * hAng / GM) / (1 + eLive);
+            }
             if (body.crashed) typeKey = 'crashed';
             else if (body.escaped || eps >= 0) typeKey = eps > 1e5 ? 'hyperbolic' : (eps >= 0 ? 'parabolic' : typeKey);
+            else if (rp < R_EARTH) typeKey = 'falling';
             else if (eLive < 0.03) typeKey = 'circular';
             else typeKey = 'elliptical';
+            const showPeriod = T != null && !(eps < 0 && rp < R_EARTH) && !body.crashed;
 
             document.getElementById('out-v').textContent = fmtSpeed(v);
             document.getElementById('out-r').textContent = fmtDist(r);
             document.getElementById('out-f').textContent = fmtForce(F);
             document.getElementById('out-a').textContent = a.toFixed(2) + ' m/s²';
-            document.getElementById('out-t').textContent = fmtPeriod(T);
+            document.getElementById('out-t').textContent = showPeriod ? fmtPeriod(T) : '—';
             document.getElementById('out-e').textContent = eLive.toFixed(3);
             document.getElementById('out-type').textContent = t('orbit.' + typeKey);
             document.getElementById('out-vc').textContent = fmtSpeed(vCircular(launchRadiusM()));
@@ -960,15 +982,14 @@
                 document.getElementById('out-ac').textContent = ac.toFixed(2) + ' m/s²';
                 const statusEl = document.getElementById('compare-status');
                 if (state.compareMode) {
-                    if (body.crashed) {
-                        statusEl.textContent = t('compare.crashed');
-                        statusEl.setAttribute('data-i18n', 'compare.crashed');
-                    } else if (eLive < 0.04 && eps < 0 && !body.escaped) {
-                        statusEl.textContent = t('compare.ready');
-                        statusEl.setAttribute('data-i18n', 'compare.ready');
-                    } else {
-                        statusEl.textContent = t('compare.notCircular');
-                        statusEl.setAttribute('data-i18n', 'compare.notCircular');
+                    let statusKey = 'compare.notCircular';
+                    if (body.crashed) statusKey = 'compare.crashed';
+                    else if (eLive < 0.04 && eps < 0 && !body.escaped) statusKey = 'compare.ready';
+                    if (statusEl.getAttribute('data-i18n') !== statusKey || statusEl.dataset.langStamp !== currentLang) {
+                        statusEl.innerHTML = t(statusKey);
+                        statusEl.setAttribute('data-i18n', statusKey);
+                        statusEl.dataset.langStamp = currentLang;
+                        if (window.MathJax?.typesetPromise) MathJax.typesetPromise([statusEl]).catch(() => {});
                     }
                 }
             }
@@ -976,7 +997,13 @@
             // Live data accel label: emphasise centripetal when compare mode is on
             const accelLabel = document.querySelector('[data-i18n="data.accel"]');
             if (accelLabel) {
-                accelLabel.innerHTML = state.compareMode ? t('data.accelCompare') : t('data.accel');
+                const accelKey = state.compareMode ? 'data.accelCompare' : 'data.accel';
+                if (accelLabel.getAttribute('data-i18n') !== accelKey || accelLabel.dataset.langStamp !== currentLang) {
+                    accelLabel.innerHTML = t(accelKey);
+                    accelLabel.setAttribute('data-i18n', accelKey);
+                    accelLabel.dataset.langStamp = currentLang;
+                    if (window.MathJax?.typesetPromise) MathJax.typesetPromise([accelLabel]).catch(() => {});
+                }
             }
 
             document.getElementById('v-val').textContent = state.vKms.toFixed(2) + ' km/s';
@@ -1016,14 +1043,19 @@
             relaunch();
         }
 
-        function animate() {
-            requestAnimationFrame(animate);
-            const dtFrame = Math.min(clock.getDelta(), 0.05);
+        let lastTs = null;
+        let rafId = null;
+        function animate(ts) {
+            rafId = requestAnimationFrame(animate);
+            if (!renderer || !scene || !camera || !clock) return;
+            if (lastTs === null) { lastTs = ts; clock.getDelta(); return; }
+            const dtFrame = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+            lastTs = ts;
             const dtPhys = dtFrame * state.timeScale;
 
-            if (!reducedMotion) {
-                earthSpin += dtFrame * 0.05;
-                earth.rotation.y = earthSpin;
+            if (!reducedMotion && !state.paused) {
+                earthSpin += dtPhys * (2 * Math.PI / SIDEREAL_DAY);
+                earth.rotation.z = earthSpin;
             }
 
             stepPhysics(dtPhys);
@@ -1184,29 +1216,97 @@
                 'orbit.circular': '圓形軌道',
                 'orbit.parabolic': '逃逸（拋物線）',
                 'orbit.hyperbolic': '逃逸（雙曲線）'
+            },
+            'zh-cn': {
+                'nav.back': '返回首页',
+                'page.tag': 'HKDSE • 必修部分：力和运动 • 圆周运动与万有引力',
+                'page.title': '牛顿炮弹与卫星轨道',
+                'page.description': '拖动发射速率滑杆，从高山上发射炮弹。观察它落地、进入椭圆轨道、恰好成为圆形轨道，或逃逸的差别——令苹果落地的引力，同样使卫星环绕地球。',
+                'controls.title': '参数',
+                'controls.reset': '重设',
+                'controls.launchSpeed': '发射速率 ($v$)',
+                'controls.altitude': '发射高度 ($h$)',
+                'controls.altitude_hint': '为牛顿思想实验而夸大的山峰；地球同步卫星高度约 35 786 km。',
+                'controls.timeScale': '时间缩放',
+                'controls.timeScale_hint': '模拟较真实时间加快，以便在画面中看清轨道。',
+                'controls.fire': '发射／再发射',
+                'controls.pause': '暂停',
+                'controls.resume': '继续',
+                'controls.presets': '预设情境',
+                'controls.presetCrash': '落地',
+                'controls.presetEllipse': '椭圆轨道',
+                'controls.presetCircular': '圆形轨道',
+                'controls.presetCompare': '圆周运动对照',
+                'controls.presetEscape': '逃逸',
+                'controls.presetGeo': '地球同步卫星',
+                'observe.label': '观察重点',
+                'observe.tip': '提高发射速率时，请留意轨道如何由落地变为椭圆、圆形，再变为逃逸。',
+                'compare.title': '圆周运动对照',
+                'compare.desc': 'HKDSE 圆周运动：在圆轨道上，万有引力即为向心力。',
+                'compare.fc': '向心力 $F_c=mv^2/r$',
+                'compare.fg': '万有引力 $F_g=GMm/r^2$',
+                'compare.match': '对照 $F_c / F_g$',
+                'compare.ac': '向心加速度 $a_c=v^2/r$',
+                'compare.ready': '已锁定圆轨道——万有引力提供向心力 $F_c$。',
+                'compare.notCircular': '尚未成圆——请调至 $v = v_c$，使 $F_c = F_g$。',
+                'compare.crashed': '已撞击地球——请以圆轨道再发射。',
+                'challenge.title': '挑战',
+                'challenge.desc': '调节 $v$（接近圆轨道速率），使炮弹在不撞击地球的情况下完成一整圈。',
+                'challenge.wait': '等待封闭轨道……',
+                'challenge.success': '成功！已完成一整圈且未撞击地球。',
+                'challenge.crash': '已撞击地球——请提高 $v$ 或 $h$ 后再试。',
+                'data.title': '即时读数',
+                'data.speed': '速率 $v$',
+                'data.radius': '径向距离 $r$',
+                'data.force': '万有引力 $F=GMm/r^2$',
+                'data.accel': '加速度 $a=GM/r^2$',
+                'data.accelCompare': '向心加速度 $a_c=v^2/r$',
+                'data.period': '轨道周期 $T$',
+                'data.ecc': '离心率 $e$',
+                'data.orbitType': '轨道类型',
+                'data.vcirc': '圆轨道 $v_c=\\sqrt{GM/r}$',
+                'data.vesc': '逃逸速率 $v_{esc}=\\sqrt{2GM/r}$',
+                'formula.title': 'HKDSE 公式',
+                'formula.why': '为什么？万有引力时刻指向地心。若横向速率恰到好处，下落路径的弯曲程度便与地球表面的弯曲匹配——炮弹便会不断「错过」地面，成为卫星。',
+                'formula.scale': '画面时间已加快——请参阅时间缩放控制。',
+                'three.title': '牛顿高山',
+                'three.hint': '拖曳旋转 • 双指／滚轮缩放',
+                'legend.force': '万有引力 $F$',
+                'legend.vel': '速度 $v$',
+                'legend.acc': '加速度 $a$',
+                'legend.ac': '向心加速度 $a_c$',
+                'legend.trail': '轨道轨迹',
+                'ai.title': '物理说明',
+                'ai.desc': '牛顿设想在高山上架设大炮。$v$ 较小时炮弹落在附近；提高 $v$，落点便沿地球表面走得更远。当 $v = \\sqrt{GM/r}$ 时，路径成为封闭圆——即卫星。介乎圆轨道与逃逸速率之间为椭圆；高于 $v_{esc}=\\sqrt{2GM/r}$ 则一去不返。地球同步卫星位于更高处（$h\\approx 36\\,000\\,\\mathrm{km}$），使其周期等于一个恒星日。',
+                'modal.open': '解释',
+                'modal.title': '圆周运动与万有引力 — HKDSE',
+                'modal.body': '<p>牛顿万有引力定律：任何两物体互相吸引，引力大小 $F = GMm/r^2$，方向沿两物体连心线。</p><p>圆轨道中，万有引力提供向心力：$GMm/r^2 = mv^2/r$，故 $v_c=\\sqrt{GM/r}$，周期 $T=2\\pi\\sqrt{r^3/GM}$。</p><p>能量决定轨道形状。比能量 $\\varepsilon=v^2/2-GM/r$：束缚轨道（$\\varepsilon&lt;0$）为椭圆（$e=0$ 时为圆）；$\\varepsilon=0$ 为抛物线逃逸；$\\varepsilon&gt;0$ 为双曲线。</p><p><b>颜色编码：</b><span class="text-red-600 font-semibold">红色</span>＝万有引力，<span class="text-green-600 font-semibold">绿色</span>＝速度，<span class="text-purple-600 font-semibold">紫色</span>＝加速度（与 $F$ 同向）。</p>',
+                'orbit.falling': '将会落地',
+                'orbit.crashed': '撞击',
+                'orbit.elliptical': '椭圆轨道',
+                'orbit.circular': '圆形轨道',
+                'orbit.parabolic': '逃逸（抛物线）',
+                'orbit.hyperbolic': '逃逸（双曲线）'
             }
         };
 
+        if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
         let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : (localStorage.getItem('preferred_language') || 'en'));
         if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
-        if (currentLang === 'zh' || currentLang === 'cn' || currentLang === 'zh-TW' || currentLang === 'zh-CN') {
-            currentLang = 'zh-hk';
-        }
-        if (currentLang === 'zh-cn') currentLang = 'zh-hk';
 
         function t(key) {
             return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[key] : translations[currentLang]?.[key]) ?? translations.en?.[key] ?? key;
         }
 
-        function setLanguage(lang) {
+        function setLanguage(lang, persist = true) {
             if (window.PhysicsI18n) lang = PhysicsI18n.normalize(lang);
-            if (lang === 'zh-cn' || lang === 'cn') lang = 'zh-hk';
-            currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-            if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
-            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : 'en');
+            currentLang = lang;
+            if (persist && window.PhysicsI18n) PhysicsI18n.set(lang);
+            if (persist && !window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
+            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
             document.querySelectorAll('[data-i18n]').forEach((el) => {
                 const key = el.getAttribute('data-i18n');
-                const val = translations[lang]?.[key] ?? translations.en?.[key];
+                const val = t(key);
                 if (!val) return;
                 if (key.includes('desc') || key.includes('body') || key.includes('note') || key.includes('hint') || key.includes('why') || key.includes('tip') || key.includes('ready') || key.includes('notCircular') || key.includes('crashed') || key.includes('accel')) {
                     el.innerHTML = val;
@@ -1228,18 +1328,20 @@
 
         // ---------- events ----------
         Object.values(sliders).forEach((s) => s.addEventListener('input', () => {
-            readSliders();
             if (s === sliders.ts) {
+                state.timeScale = parseFloat(sliders.ts.value);
                 document.getElementById('ts-val').textContent = '×' + state.timeScale;
                 document.getElementById('time-badge').textContent = '×' + state.timeScale;
                 return;
             }
+            readSliders();
             relaunch();
         }));
 
         document.getElementById('fire-btn').addEventListener('click', () => relaunch());
         document.getElementById('pause-btn').addEventListener('click', () => {
             state.paused = !state.paused;
+            lastTs = null;
             document.getElementById('pause-btn').textContent = state.paused ? t('controls.resume') : t('controls.pause');
         });
 
@@ -1294,16 +1396,21 @@
         window.addEventListener('resize', resizeThree);
 
         try {
-            initThree();
+            if (window.PhysicsGlOverlay && !PhysicsGlOverlay.checkThree()) {
+                /* overlay already showing */
+            } else {
+                initThree();
+            }
         } catch (err) {
             console.error('[NewtonsCannon] Three.js init failed:', err);
-            // Keep UI controls usable even if WebGL is unavailable (e.g. headless CI).
+            if (window.PhysicsGlOverlay) PhysicsGlOverlay.showError(err);
             syncSliders();
             updateReadouts();
         }
         syncSliders();
-        setLanguage(currentLang === 'zh-hk' ? 'zh-hk' : 'en');
-        if (renderer) animate();
+        setLanguage(currentLang, false);
+        lastTs = null;
+        if (renderer) requestAnimationFrame(animate);
     </script>
 
     <script src="practice_questions.js"></script>
