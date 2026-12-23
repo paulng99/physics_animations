@@ -418,10 +418,19 @@
 
       for (let i = electrons.length - 1; i >= 0; i--) {
         const e = electrons[i];
-        const keNow = remainingKE(e);
+        let keNow = remainingKE(e);
+        // Negative collector voltage: reverse at KE = 0 and snap to the turning
+        // plane so the return trip can rebuild speed. A zero-KE stall otherwise
+        // leaves sqrt(KE) = 0 and the electron frozen in the gap.
+        if (e.dir > 0 && state.voltage < 0 && keNow <= 0) {
+          e.dir = -1;
+          const fracStop = Math.min(1, Math.max(0, e.ke / -state.voltage));
+          // Step just cathode-side of the turning plane so remaining KE is positive.
+          e.mesh.position.x = Math.max(CATHODE_X, CATHODE_X + fracStop * GAP - 0.04);
+          keNow = Math.max(0, remainingKE(e));
+        }
         const speed = SPEED_K * Math.sqrt(Math.max(0, keNow));
         e.mesh.position.x += e.dir * speed * dt;
-        if (e.dir > 0 && remainingKE(e) <= 0.002) e.dir = -1;
         if (e.mesh.position.x >= COLLECTOR_X || (e.dir < 0 && e.mesh.position.x <= CATHODE_X - 0.15) || e.mesh.position.x < -4.2) {
           scene.remove(e.mesh); electrons.splice(i, 1);
         }
