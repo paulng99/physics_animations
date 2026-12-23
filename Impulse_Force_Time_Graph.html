@@ -26,8 +26,9 @@
         <span>←</span><span data-i18n="back">Back to Topics</span>
       </a>
       <div class="flex gap-2">
-        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" onclick="updateLanguage('en')" data-lang="en">EN</button>
-        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" onclick="updateLanguage('zh-hk')" data-lang="zh-hk">繁</button>
+        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white min-h-[44px]" onclick="updateLanguage('en')" data-lang="en">EN</button>
+        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100 min-h-[44px]" onclick="updateLanguage('zh-hk')" data-lang="zh-hk">繁</button>
+        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100 min-h-[44px]" onclick="updateLanguage('zh-cn')" data-lang="zh-cn">简</button>
       </div>
     </div>
   </header>
@@ -38,19 +39,20 @@
       <p class="mt-3 text-slate-600" data-i18n="subtitle">3D cart-wall collision with dynamic force pulse and numerical impulse integration.</p>
     </section>
 
-    <section class="mt-6 grid xl:grid-cols-[1.45fr_1fr] gap-5" sim-shell>
+    <section class="mt-6 grid xl:grid-cols-[1.45fr_1fr] gap-5 sim-shell">
       <article class="sim-viewport glass rounded-3xl border border-white/70 p-4 md:p-5 shadow-lg shadow-blue-100/30">
-        <div class="relative rounded-2xl border-2 border-slate-200 overflow-hidden bg-slate-50">
-          <canvas id="motionCanvas" data-gl-host width="1200" height="360" class="w-full block touch-none cursor-grab active:cursor-grabbing" style="touch-action:none;min-height:280px"></canvas>
+        <div class="relative rounded-2xl border-2 border-slate-200 overflow-hidden bg-slate-50" data-gl-host>
+          <canvas id="motionCanvas" width="1200" height="360" class="w-full block touch-none cursor-grab active:cursor-grabbing" style="touch-action:none;min-height:280px"></canvas>
           <div class="absolute top-3 left-3 flex flex-wrap gap-2 pointer-events-none">
             <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-red-600" data-i18n="legend.f">F — Impulse force</span>
             <span class="px-3 py-1 rounded-full bg-white/90 text-xs font-medium text-green-600" data-i18n="legend.v">v — Velocity</span>
           </div>
-          <div class="absolute bottom-3 right-3 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="camHint">Drag to rotate • Scroll / pinch zoom</div>
+          <div class="absolute bottom-3 right-3 hidden sm:block bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="camHint">Drag to rotate • Scroll / pinch zoom</div>
         </div>
         <div class="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2" data-i18n="pulsePanel">Force pulse progression</div>
-          <div class="h-2 rounded-full bg-slate-200 overflow-hidden">
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2" data-i18n="pulsePanel">Force–time graph</div>
+          <canvas id="ftCanvas" class="w-full rounded-xl bg-white border border-slate-200" style="height:140px"></canvas>
+          <div class="h-2 rounded-full bg-slate-200 overflow-hidden mt-2">
             <div id="forceBar" class="h-full bg-red-500 transition-all duration-75" style="width:0%"></div>
           </div>
           <div class="mt-2 flex justify-between text-xs text-slate-600">
@@ -60,6 +62,7 @@
         </div>
         <div class="mt-3 flex flex-wrap gap-2">
           <button id="runBtn" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition min-h-[44px]" data-i18n="run">Run</button>
+          <button id="pauseBtn" class="px-4 py-2 rounded-xl bg-slate-700 text-white font-semibold hover:bg-slate-800 transition min-h-[44px]" data-i18n="pause">Pause</button>
           <button id="resetBtn" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 font-semibold hover:bg-slate-300 transition min-h-[44px]" data-i18n="reset">Reset</button>
           <button id="resetCamBtn" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition min-h-[44px]" data-i18n="resetCam">Reset Camera</button>
         </div>
@@ -78,9 +81,9 @@
           <input id="dt" type="range" min="20" max="300" step="1" value="120" class="w-full accent-purple-600 mb-3" />
           <label class="block text-sm text-slate-700" for="shape"><span data-i18n="shape">Pulse shape</span></label>
           <select id="shape" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
-            <option value="gaussian">Gaussian</option>
-            <option value="triangular">Triangular</option>
-            <option value="rect">Rectangular</option>
+            <option value="gaussian" data-i18n="shape.gaussian">Gaussian</option>
+            <option value="triangular" data-i18n="shape.triangular">Triangular</option>
+            <option value="rect" data-i18n="shape.rect">Rectangular</option>
           </select>
         </div>
 
@@ -112,62 +115,77 @@
     const fRes = document.getElementById('fRes');
     const intRes = document.getElementById('intRes');
     const runBtn = document.getElementById('runBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
     const resetBtn = document.getElementById('resetBtn');
     const motionCanvas = document.getElementById('motionCanvas');
     const forceBar = document.getElementById('forceBar');
     const forceNow = document.getElementById('forceNow');
     const impulseNow = document.getElementById('impulseNow');
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf8fafc);
-    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
-    const renderer = new THREE.WebGLRenderer({ canvas: motionCanvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    // spherical camera set after helpers
+    let scene, camera, renderer, cart, wheels = [], forceArrow, velArrow;
+    const WALL_FACE = 11.04;
+    const CART_HALF = 0.55;
+    const X_MAX = WALL_FACE - CART_HALF;
+    const X0 = 0.6;
+    const ftCanvas = document.getElementById('ftCanvas');
 
-    const ground = new THREE.Mesh(
-      new THREE.BoxGeometry(15, 0.2, 4),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 1 })
-    );
-    ground.position.set(5, -0.1, 0);
-    scene.add(ground);
+    function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf8fafc);
+      camera = new THREE.PerspectiveCamera(46, 1, 0.1, 100);
+      renderer = new THREE.WebGLRenderer({ canvas: motionCanvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-    const wall = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 2.7, 3.3),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 })
-    );
-    wall.position.set(11.2, 1.25, 0);
-    scene.add(wall);
+      const ground = new THREE.Mesh(
+        new THREE.BoxGeometry(15, 0.2, 4),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 1 })
+      );
+      ground.position.set(5, -0.1, 0);
+      scene.add(ground);
 
-    const cart = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 0.8, 0.9),
-      new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.38, metalness: 0.08 })
-    );
-    cart.position.set(0.6, 0.45, 0);
-    scene.add(cart);
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 2.7, 3.3),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 })
+      );
+      wall.position.set(11.2, 1.25, 0);
+      scene.add(wall);
 
-    const wheelGeom = new THREE.CylinderGeometry(0.14, 0.14, 0.16, 20);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
-    const wheels = [];
-    [[-0.34,-0.32], [0.34,-0.32], [-0.34,0.32], [0.34,0.32]].forEach(([x,z]) => {
-      const w = new THREE.Mesh(wheelGeom, wheelMat);
-      w.rotation.z = Math.PI / 2;
-      w.position.set(x, -0.02, z);
-      cart.add(w);
-      wheels.push(w);
-    });
+      cart = new THREE.Mesh(
+        new THREE.BoxGeometry(1.1, 0.8, 0.9),
+        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.38, metalness: 0.08 })
+      );
+      cart.position.set(0.6, 0.45, 0);
+      scene.add(cart);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    const light = new THREE.DirectionalLight(0xffffff, 0.85);
-    light.position.set(4, 8, 5);
-    scene.add(light);
-    scene.add(new THREE.DirectionalLight(0x93c5fd, 0.4));
+      const wheelGeom = new THREE.CylinderGeometry(0.14, 0.14, 0.16, 20);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+      wheels = [];
+      [[-0.34,-0.32], [0.34,-0.32], [-0.34,0.32], [0.34,0.32]].forEach(([x,z]) => {
+        const w = new THREE.Mesh(wheelGeom, wheelMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(x, -0.02, z);
+        cart.add(w);
+        wheels.push(w);
+      });
 
-    const forceArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0xDC2626, 0.35, 0.18);
-    forceArrow.position.set(0, 1.15, 0);
-    scene.add(forceArrow);
-    const velArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0x16A34A, 0.32, 0.16);
-    scene.add(velArrow);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+      const light = new THREE.DirectionalLight(0xffffff, 0.85);
+      light.position.set(4, 8, 5);
+      scene.add(light);
+      scene.add(new THREE.DirectionalLight(0x93c5fd, 0.4));
+
+      forceArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0xDC2626, 0.35, 0.18);
+      forceArrow.position.set(0, 1.15, 0);
+      scene.add(forceArrow);
+      velArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0x16A34A, 0.32, 0.16);
+      scene.add(velArrow);
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+      return true;
+    }
 
     let camTheta = -0.18, camPhi = 1.15, camRadius = 11.5;
     let isCameraDrag = false, startCamX = 0, startCamY = 0;
@@ -228,29 +246,51 @@
       en: {
         back: 'Back to Topics', title: 'Impulse and Force-Time (3D Collision Lab)', subtitle: '3D cart-wall collision with dynamic force pulse and numerical impulse integration.',
         run: 'Run', reset: 'Reset', resetCam: 'Reset Camera', controls: 'Controls', mass: 'Mass m (kg)', u: 'Initial speed u (m/s)', v: 'Final speed v (m/s)', dt: 'Contact time Δt (ms)', shape: 'Pulse shape',
-        pulsePanel: 'Force pulse progression',
+        pulsePanel: 'Force–time graph',
         results: 'Results', deltaP: 'Δp', impulse: 'Impulse J', favg: 'Average force', integral: 'Graph integral',
         camHint: 'Drag to rotate • Scroll / pinch zoom',
-        'legend.f': 'F — Impulse force', 'legend.v': 'v — Velocity'
+        'legend.f': 'F — Impulse force', 'legend.v': 'v — Velocity',
+        'shape.gaussian': 'Gaussian', 'shape.triangular': 'Triangular', 'shape.rect': 'Rectangular',
+        pause: 'Pause', resume: 'Resume'
       },
       'zh-hk': {
         back: '返回主題頁', title: '衝量與力-時間（3D 碰撞實驗）', subtitle: '以 3D 小車撞牆示範力脈衝，並用圖像積分驗證衝量。',
         run: '開始', reset: '重設', resetCam: '重設視角', controls: '控制面板', mass: '質量 m (kg)', u: '初速度 u (m/s)', v: '末速度 v (m/s)', dt: '接觸時間 Δt (ms)', shape: '脈衝形狀',
-        pulsePanel: '力脈衝進度',
+        pulsePanel: '力–時間圖像',
         results: '結果', deltaP: 'Δp', impulse: '衝量 J', favg: '平均力', integral: '圖像積分',
         camHint: '拖曳旋轉 • 滾輪／雙指縮放',
-        'legend.f': 'F — 衝量力', 'legend.v': 'v — 速度'
+        'legend.f': 'F — 衝量力', 'legend.v': 'v — 速度',
+        'shape.gaussian': '高斯', 'shape.triangular': '三角形', 'shape.rect': '矩形',
+        pause: '暫停', resume: '繼續'
+      },
+      'zh-cn': {
+        back: '返回专题页', title: '冲量与力-时间（3D 碰撞实验）', subtitle: '以 3D 小车撞墙示范力脉冲，并用图像积分验证冲量。',
+        run: '开始', reset: '重置', resetCam: '重置视角', controls: '控制面板', mass: '质量 m (kg)', u: '初速度 u (m/s)', v: '末速度 v (m/s)', dt: '接触时间 Δt (ms)', shape: '脉冲形状',
+        pulsePanel: '力–时间图像',
+        results: '结果', deltaP: 'Δp', impulse: '冲量 J', favg: '平均力', integral: '图像积分',
+        camHint: '拖曳旋转 • 滚轮／双指缩放',
+        'legend.f': 'F — 冲量力', 'legend.v': 'v — 速度',
+        'shape.gaussian': '高斯', 'shape.triangular': '三角形', 'shape.rect': '矩形',
+        pause: '暂停', resume: '继续'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
+    let currentLang = window.PhysicsI18n ? PhysicsI18n.get() : 'en';
+    function t(key) {
+      const bundle = window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang) : (translations[currentLang] || translations.en);
+      return (bundle && bundle[key]) ?? translations.en?.[key] ?? key;
+    }
 
     const state = {
       running: false,
+      paused: false,
       t: 0,
       duration: 2.4,
       integral: 0,
       phaseStart: 0.9,
       phaseEnd: 1.1,
-      prevTs: performance.now()
+      lastTs: null,
+      rafId: null
     };
 
     function compute() {
@@ -264,16 +304,14 @@
     }
 
     function syncContactWindow(c) {
-      // Keep contact duration equal to Δt so animation and F–t graph match
-      const mid = state.duration * 0.45;
-      const half = Math.max(c.dtSec * 0.5, 0.005);
-      state.phaseStart = Math.max(0.15, mid - half);
-      state.phaseEnd = Math.min(state.duration - 0.15, mid + half);
+      const tHit = Math.max(0.05, (X_MAX - X0) / Math.max(c.uVal, 1e-6));
+      state.phaseStart = tHit;
+      state.phaseEnd = tHit + Math.max(c.dtSec, 0.005);
+      state.duration = Math.max(2.4, state.phaseEnd + 1.0);
     }
 
     function pulseAt(t, c) {
       // Normalize each shape so ∫ F dt = J = Δp exactly (over infinite/full support)
-      syncContactWindow(c);
       const center = (state.phaseStart + state.phaseEnd) * 0.5;
       const dt = Math.max(c.dtSec, 1e-4);
       if (shape.value === 'gaussian') {
@@ -295,23 +333,109 @@
       return c.favg;
     }
 
-    function updatePulsePanel(c, tNow) {
-      const N = 280;
-      let integral = 0;
-      let prevF = pulseAt(0, c);
-      for (let i = 1; i <= N; i += 1) {
-        const t = (i / N) * state.duration;
-        const f = pulseAt(t, c);
-        if (t <= tNow) integral += ((f + prevF) * 0.5) * (state.duration / N);
-        prevF = f;
+    function integrateForce(t0, t1, c) {
+      if (t1 <= t0) return 0;
+      const N = 2000;
+      const h = (t1 - t0) / N;
+      let sum = 0.5 * (pulseAt(t0, c) + pulseAt(t1, c));
+      for (let i = 1; i < N; i += 1) sum += pulseAt(t0 + i * h, c);
+      return sum * h;
+    }
+
+    function peakForce(c) {
+      if (shape.value === 'triangular') return Math.abs(2 * c.favg);
+      if (shape.value === 'rect') return Math.abs(c.favg);
+      const sigma = Math.max(c.dtSec, 1e-4) / (2 * Math.SQRT2);
+      return Math.abs(c.J / (sigma * Math.sqrt(Math.PI)));
+    }
+
+    function fitFtCanvas() {
+      const rect = ftCanvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = Math.max(1, Math.round(rect.width));
+      const cssH = Math.max(1, Math.round(rect.height || 140));
+      const tw = Math.round(cssW * dpr);
+      const th = Math.round(cssH * dpr);
+      if (ftCanvas.width !== tw || ftCanvas.height !== th) {
+        ftCanvas.width = tw;
+        ftCanvas.height = th;
       }
+      const ctx = ftCanvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w: cssW, h: cssH, ctx };
+    }
+
+    function drawFtGraph(c, tNow) {
+      const { w, h, ctx } = fitFtCanvas();
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      const pad = { l: 36, r: 10, t: 10, b: 22 };
+      const plotW = w - pad.l - pad.r;
+      const plotH = h - pad.t - pad.b;
+      const fPeak = Math.max(peakForce(c), 1);
+      const yMax = fPeak * 1.15;
+      const yMin = Math.min(0, -yMax);
+      const tx = (t) => pad.l + (t / state.duration) * plotW;
+      const ty = (f) => pad.t + ((yMax - f) / (yMax - yMin)) * plotH;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.beginPath();
+      ctx.moveTo(pad.l, pad.t);
+      ctx.lineTo(pad.l, pad.t + plotH);
+      ctx.lineTo(pad.l + plotW, pad.t + plotH);
+      ctx.stroke();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.moveTo(pad.l, ty(0));
+      ctx.lineTo(pad.l + plotW, ty(0));
+      ctx.stroke();
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const N = 240;
+      for (let i = 0; i <= N; i += 1) {
+        const t = (i / N) * state.duration;
+        const x = tx(t);
+        const y = ty(pulseAt(t, c));
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(tx(tNow), ty(pulseAt(tNow, c)), 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function updatePulsePanel(c, tNow) {
+      const integral = integrateForce(0, Math.max(0, tNow), c);
       state.integral = integral;
       intRes.textContent = `${integral.toFixed(2)} N·s`;
       const fNowVal = pulseAt(tNow, c);
-      const ratio = Math.min(1, Math.max(0, tNow / state.duration));
+      const fPeak = Math.max(peakForce(c), 1e-6);
+      const ratio = Math.min(1, Math.max(0, Math.abs(fNowVal) / fPeak));
       forceBar.style.width = `${(ratio * 100).toFixed(1)}%`;
       forceNow.textContent = `F(t)=${fNowVal.toFixed(2)} N`;
       impulseNow.textContent = `∫Fdt=${integral.toFixed(2)} N·s`;
+      drawFtGraph(c, tNow);
+    }
+
+    function kinematicsAt(t, c) {
+      const tHit = Math.max(0, (X_MAX - X0) / Math.max(c.uVal, 1e-6));
+      if (t <= tHit) {
+        return { x: X0 + c.uVal * t, v: c.uVal };
+      }
+      const tRel = t - tHit;
+      if (tRel <= c.dtSec) {
+        const Jt = integrateForce(tHit, tHit + tRel, c);
+        const v = c.uVal + Jt / c.m;
+        return { x: X_MAX, v };
+      }
+      const v = c.vVal;
+      let x = X_MAX + v * (tRel - c.dtSec);
+      if (v > 0) x = X_MAX;
+      x = Math.max(0.5, Math.min(X_MAX, x));
+      return { x, v };
     }
 
     function updateReadings() {
@@ -327,59 +451,67 @@
 
     function update3D(dtSec) {
       const c = compute();
+      syncContactWindow(c);
       if (state.running) state.t += dtSec;
-      if (state.t >= state.duration) { state.t = state.duration; state.running = false; }
-
-      const t = state.t;
-      let x = 0.6;
-      if (t < state.phaseStart) {
-        const r = t / state.phaseStart;
-        x = 0.6 + r * 9.7;
-      } else if (t <= state.phaseEnd) {
-        const r = (t - state.phaseStart) / Math.max((state.phaseEnd - state.phaseStart), 1e-6);
-        x = 10.3 + r * 0.6;
-      } else {
-        const r = (t - state.phaseEnd) / Math.max((state.duration - state.phaseEnd), 1e-6);
-        x = 10.9 + r * (compute().vVal >= 0 ? 1.1 : -3.8);
+      if (state.t >= state.duration) {
+        state.t = state.duration;
+        state.running = false;
+        state.paused = false;
+        if (pauseBtn) pauseBtn.textContent = t('pause');
       }
-      cart.position.x = Math.max(0.5, Math.min(11.05, x));
-      wheels.forEach((w) => { w.rotation.x -= ((t < state.phaseStart ? c.uVal : c.vVal) * dtSec) / 0.14; });
 
-      const fNow = pulseAt(t, c);
+      const timeNow = state.t;
+      const kin = kinematicsAt(timeNow, c);
+      cart.position.x = Math.max(0.5, Math.min(X_MAX, kin.x));
+      if (state.running) {
+        wheels.forEach((w) => { w.rotation.z -= (kin.v * dtSec) / 0.14; });
+      }
+
+      const fNow = pulseAt(timeNow, c);
       forceArrow.position.set(cart.position.x, 1.12, 0);
       forceArrow.setDirection(new THREE.Vector3(fNow >= 0 ? 1 : -1, 0, 0));
       forceArrow.setLength(Math.min(2.3, Math.max(0.3, Math.abs(fNow) / 50)), 0.35, 0.18);
       forceArrow.visible = Math.abs(fNow) > 0.5;
 
-      const speedNow = t < state.phaseStart ? c.uVal : (t <= state.phaseEnd ? c.uVal + (c.vVal - c.uVal) * ((t - state.phaseStart) / Math.max(state.phaseEnd - state.phaseStart, 1e-6)) : c.vVal);
+      const speedNow = kin.v;
       velArrow.position.set(cart.position.x, 1.35, 0.25);
       velArrow.setDirection(new THREE.Vector3(speedNow >= 0 ? 1 : -1, 0, 0));
       velArrow.setLength(Math.min(2.4, Math.max(0.25, Math.abs(speedNow) * 0.22)), 0.3, 0.16);
+      velArrow.visible = Math.abs(speedNow) >= 0.05;
 
-      updatePulsePanel(c, t);
-      renderer.render(scene, camera);
+      updatePulsePanel(c, timeNow);
+      if (renderer && scene && camera) renderer.render(scene, camera);
     }
 
     function resize3D() {
+      if (!renderer || !camera) return;
       const rect = motionCanvas.getBoundingClientRect();
-      const w = Math.max(320, Math.floor(rect.width));
-      const h = Math.max(220, Math.floor(rect.height));
+      const w = Math.max(1, Math.floor(rect.width));
+      const h = Math.max(1, Math.floor(rect.height));
+      if (w <= 0 || h <= 0) return;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     }
 
     function animate(ts) {
-      const dtSec = Math.min(0.03, (ts - state.prevTs) / 1000);
-      state.prevTs = ts;
+      state.rafId = requestAnimationFrame(animate);
+      if (state.lastTs === null) { state.lastTs = ts; return; }
+      const dtSec = Math.max(0, Math.min(0.05, (ts - state.lastTs) / 1000));
+      state.lastTs = ts;
       update3D(dtSec);
-      requestAnimationFrame(animate);
     }
 
     function resetRun() {
       state.running = false;
+      state.paused = false;
       state.t = 0;
       state.integral = 0;
+      state.lastTs = null;
+      if (pauseBtn) pauseBtn.textContent = t('pause');
+      const c = compute();
+      syncContactWindow(c);
       updateReadings();
     }
 
@@ -388,34 +520,62 @@
       updateCameraFromSpherical();
     }
 
-    function updateLanguage(lang) {
-      (window.PhysicsI18n ? PhysicsI18n.set(lang) : localStorage.setItem('preferred_language', lang));
+    function updateLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      else if (persist && !window.PhysicsI18n) localStorage.setItem('preferred_language', currentLang);
+      const bundle = window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang) : (translations[currentLang] || translations.en);
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
-        const text = translations[lang] && translations[lang][key];
+        const text = bundle && bundle[key];
         if (text) el.textContent = text;
       });
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('.lang-btn').forEach((btn) => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('text-slate-600', !active);
       });
+      if (pauseBtn) pauseBtn.textContent = state.paused ? t('resume') : t('pause');
     }
 
-    runBtn.addEventListener('click', () => { state.running = true; state.t = 0; });
+    runBtn.addEventListener('click', () => {
+      state.running = true;
+      state.paused = false;
+      state.t = 0;
+      state.lastTs = null;
+      if (pauseBtn) pauseBtn.textContent = t('pause');
+    });
+    pauseBtn.addEventListener('click', () => {
+      if (!state.running && !state.paused) return;
+      if (state.running) {
+        state.running = false;
+        state.paused = true;
+      } else if (state.paused) {
+        state.running = true;
+        state.paused = false;
+        state.lastTs = null;
+      }
+      pauseBtn.textContent = state.paused ? t('resume') : t('pause');
+    });
     resetBtn.addEventListener('click', resetRun);
     document.getElementById('resetCamBtn').addEventListener('click', resetCameraView);
     [mass, u, v, dt, shape].forEach((el) => el.addEventListener('input', resetRun));
     window.addEventListener('resize', resize3D);
 
+    if (window.PhysicsGlOverlay && PhysicsGlOverlay.guard) {
+      PhysicsGlOverlay.guard(initThree);
+    } else {
+      initThree();
+    }
     setupCameraControls();
     resetCameraView();
     resize3D();
     updateReadings();
-    updateLanguage((window.PhysicsI18n ? PhysicsI18n.get() : 'en'));
-    requestAnimationFrame(animate);
+    resetRun();
+    updateLanguage((window.PhysicsI18n ? PhysicsI18n.get() : 'en'), false);
+    state.rafId = requestAnimationFrame(animate);
   </script>
 
     <!-- Practice Questions Widget -->
