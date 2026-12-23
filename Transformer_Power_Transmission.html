@@ -17,17 +17,21 @@
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
     .glass { background: rgba(255,255,255,0.88); backdrop-filter: blur(10px); }
+    #simHost { touch-action: none; }
+    #simCanvas { display: block; width: 100%; height: 100%; }
+    input[type="range"] { min-height: 44px; accent-color: #2563eb; }
   </style>
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 text-slate-800">
   <header class="max-w-7xl mx-auto px-4 py-4">
     <div class="flex items-center justify-between gap-3">
-      <a href="index.html" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700">
+      <a href="index.html#electricity" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700 min-h-[44px]">
         <span>←</span><span data-i18n="back">Back to Topics</span>
       </a>
       <div class="flex gap-2">
-        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" data-lang="en" onclick="updateLanguage('en')">EN</button>
-        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" data-lang="zh-hk" onclick="updateLanguage('zh-hk')">繁</button>
+        <button type="button" class="lang-btn px-3 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white min-h-[44px]" data-lang="en" onclick="updateLanguage('en')">EN</button>
+        <button type="button" class="lang-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100 min-h-[44px]" data-lang="zh-hk" onclick="updateLanguage('zh-hk')">繁</button>
+        <button type="button" class="lang-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100 min-h-[44px]" data-lang="zh-cn" onclick="updateLanguage('zh-cn')">简</button>
       </div>
     </div>
   </header>
@@ -38,9 +42,14 @@
       <p class="mt-2 text-slate-600" data-i18n="subtitle">Power station, step-up transformer, transmission tower, and city load in one 3D learning scene.</p>
     </section>
 
-    <section class="mt-6 grid xl:grid-cols-[1.45fr_1fr] gap-5" sim-shell>
+    <section class="mt-6 grid xl:grid-cols-[1.45fr_1fr] gap-5 sim-shell">
       <article class="sim-viewport glass rounded-3xl border border-white/70 p-4">
-        <canvas id="simCanvas" data-gl-host width="1200" height="640" class="w-full rounded-2xl border border-slate-200 bg-slate-50"></canvas>
+        <div id="simHost" class="relative h-[320px] sm:h-[420px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-50" data-gl-host data-gl-topic="electricity">
+          <canvas id="simCanvas" width="1200" height="640" class="w-full h-full"></canvas>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button type="button" id="btn-pause-tx" class="px-5 py-2.5 rounded-xl bg-slate-700 text-white font-semibold hover:bg-slate-800 transition-all min-h-[44px]" data-i18n="pause">Pause</button>
+        </div>
       </article>
 
       <aside class="sim-controls space-y-4">
@@ -50,7 +59,7 @@
           <label class="block text-sm text-slate-700" for="plantV"><span data-i18n="plantV">Generator voltage Vp (kV)</span>: <span id="plantVOut" class="text-blue-600 font-semibold">11.0</span></label>
           <input id="plantV" type="range" min="3" max="25" step="0.1" value="11" class="w-full accent-blue-600 mb-3" />
 
-          <label class="block text-sm text-slate-700" for="loadMW"><span data-i18n="loadMW">Demand power (MW)</span>: <span id="loadMWOut" class="text-blue-600 font-semibold">3.5</span></label>
+          <label class="block text-sm text-slate-700" for="loadMW"><span data-i18n="loadMW">Sending power P_send (MW)</span>: <span id="loadMWOut" class="text-blue-600 font-semibold">3.5</span></label>
           <input id="loadMW" type="range" min="0.5" max="12" step="0.1" value="3.5" class="w-full accent-blue-600 mb-3" />
 
           <label class="block text-sm text-slate-700" for="stepRatio"><span data-i18n="stepRatio">Step-up ratio Ns/Np</span>: <span id="stepRatioOut" class="text-blue-600 font-semibold">20.0</span></label>
@@ -60,26 +69,28 @@
           <input id="lineR" type="range" min="0.5" max="30" step="0.1" value="5" class="w-full accent-blue-600 mb-3" />
 
           <label class="block text-sm text-slate-700" for="mode"><span data-i18n="mode">Comparison mode</span></label>
-          <select id="mode" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
-            <option value="normal">With step-up transformer</option>
-            <option value="no-stepup">Without step-up</option>
+          <select id="mode" class="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white min-h-[44px]">
+            <option value="normal" data-i18n="opt.stepup">With step-up transformer</option>
+            <option value="no-stepup" data-i18n="opt.nostep">Without step-up</option>
           </select>
 
           <div class="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" id="btn-preset-efficient" class="py-2.5 rounded-xl bg-green-100 hover:bg-green-200 text-xs font-semibold text-green-800 transition hover:-translate-y-0.5" data-i18n="preset.eff">Efficient HV</button>
-            <button type="button" id="btn-preset-lossy" class="py-2.5 rounded-xl bg-red-100 hover:bg-red-200 text-xs font-semibold text-red-800 transition hover:-translate-y-0.5" data-i18n="preset.lossy">No step-up</button>
+            <button type="button" id="btn-preset-efficient" class="py-2.5 rounded-xl bg-green-100 hover:bg-green-200 text-xs font-semibold text-green-800 transition hover:-translate-y-0.5 min-h-[44px]" data-i18n="preset.eff">Efficient HV</button>
+            <button type="button" id="btn-preset-lossy" class="py-2.5 rounded-xl bg-red-100 hover:bg-red-200 text-xs font-semibold text-red-800 transition hover:-translate-y-0.5 min-h-[44px]" data-i18n="preset.lossy">No step-up</button>
           </div>
-          <button type="button" id="btn-reset-tx" class="mt-2 w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700 transition hover:-translate-y-0.5" data-i18n="reset">Reset</button>
+          <button type="button" id="btn-reset-tx" class="mt-2 w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700 transition hover:-translate-y-0.5 min-h-[44px]" data-i18n="reset">Reset</button>
         </div>
 
         <div class="glass rounded-2xl border border-white/70 p-4 text-sm">
           <h2 class="font-semibold text-slate-900 mb-2" data-i18n="readings">Readings</h2>
           <div class="space-y-1.5">
             <div class="flex justify-between"><span class="text-slate-600">Vs</span><span id="vsOut" class="font-semibold text-purple-700">220.0 kV</span></div>
-            <div class="flex justify-between"><span class="text-slate-600">Iline</span><span id="ilineOut" class="font-semibold text-green-700">15.9 A</span></div>
-            <div class="flex justify-between"><span class="text-slate-600">Ploss</span><span id="lossOut" class="font-semibold text-red-700">12.6 kW</span></div>
-            <div class="flex justify-between"><span class="text-slate-600">Efficiency</span><span id="effOut" class="font-semibold text-blue-700">99.6%</span></div>
+            <div class="flex justify-between"><span class="text-slate-600" data-i18n="iline">Iline</span><span id="ilineOut" class="font-semibold text-green-700">15.9 A</span></div>
+            <div class="flex justify-between"><span class="text-slate-600" data-i18n="ploss">Ploss</span><span id="lossOut" class="font-semibold text-red-700">12.6 kW</span></div>
+            <div class="flex justify-between"><span class="text-slate-600" data-i18n="pdeliv">P delivered</span><span id="pdelivOut" class="font-semibold text-blue-700">3.49 MW</span></div>
+            <div class="flex justify-between"><span class="text-slate-600" data-i18n="efficiency">Efficiency</span><span id="effOut" class="font-semibold text-blue-700">99.6%</span></div>
           </div>
+          <p id="lossWarn" class="mt-2 text-xs font-semibold text-red-700 hidden" data-i18n="warn.loss">Cable loss exceeds sending power — delivered power is zero.</p>
         </div>
       </aside>
     </section>
@@ -101,79 +112,207 @@
       vsOut: document.getElementById('vsOut'),
       ilineOut: document.getElementById('ilineOut'),
       lossOut: document.getElementById('lossOut'),
-      effOut: document.getElementById('effOut')
+      pdelivOut: document.getElementById('pdelivOut'),
+      effOut: document.getElementById('effOut'),
+      lossWarn: document.getElementById('lossWarn')
     };
 
+    const translations = {
+      en: {
+        back: 'Back to Electromagnetism',
+        title: '3D Transformer & Transmission Studio',
+        subtitle: 'Power station, step-up transformer, transmission tower, and city load in one 3D learning scene.',
+        controls: 'Controls',
+        plantV: 'Generator voltage Vp (kV)',
+        loadMW: 'Sending power P_send (MW)',
+        stepRatio: 'Step-up ratio Ns/Np',
+        lineR: 'Line resistance (Ω)',
+        mode: 'Comparison mode',
+        readings: 'Readings',
+        reset: 'Reset',
+        pause: 'Pause',
+        resume: 'Resume',
+        'preset.eff': 'Efficient HV',
+        'preset.lossy': 'No step-up',
+        'opt.stepup': 'With step-up transformer',
+        'opt.nostep': 'Without step-up',
+        iline: 'I line',
+        ploss: 'P loss',
+        pdeliv: 'P delivered',
+        efficiency: 'Efficiency',
+        'warn.loss': 'Cable loss exceeds sending power — delivered power is zero.'
+      },
+      'zh-hk': {
+        back: '返回電磁學',
+        title: '3D 變壓器與輸電模擬',
+        subtitle: '以 3D 場景展示電站、升壓、輸電鐵塔與城市負載。',
+        controls: '控制面板',
+        plantV: '發電端電壓 Vp (kV)',
+        loadMW: '發送功率 P_send (MW)',
+        stepRatio: '升壓比 Ns/Np',
+        lineR: '線路電阻 (Ω)',
+        mode: '比較模式',
+        readings: '讀數',
+        reset: '重設',
+        pause: '暫停',
+        resume: '繼續',
+        'preset.eff': '高效高壓',
+        'preset.lossy': '無升壓',
+        'opt.stepup': '有升壓變壓器',
+        'opt.nostep': '無升壓',
+        iline: '線路電流',
+        ploss: '功率損耗',
+        pdeliv: '送到功率',
+        efficiency: '效率',
+        'warn.loss': '電纜損耗大於發送功率 — 送到功率為零。'
+      },
+      'zh-cn': {
+        back: '返回电磁学',
+        title: '3D 变压器与输电模拟',
+        subtitle: '以 3D 场景展示电站、升压、输电铁塔与城市负载。',
+        controls: '控制面板',
+        plantV: '发电端电压 Vp (kV)',
+        loadMW: '发送功率 P_send (MW)',
+        stepRatio: '升压比 Ns/Np',
+        lineR: '线路电阻 (Ω)',
+        mode: '比较模式',
+        readings: '读数',
+        reset: '重设',
+        pause: '暂停',
+        resume: '继续',
+        'preset.eff': '高效高压',
+        'preset.lossy': '无升压',
+        'opt.stepup': '有升压变压器',
+        'opt.nostep': '无升压',
+        iline: '线路电流',
+        ploss: '功率损耗',
+        pdeliv: '送到功率',
+        efficiency: '效率',
+        'warn.loss': '电缆损耗大于发送功率 — 送到功率为零。'
+      }
+    };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
+    let currentLang = window.PhysicsI18n ? PhysicsI18n.get() : 'en';
+
+    function t(key) {
+      const bundle = window.PhysicsI18n
+        ? PhysicsI18n.resolve(translations, currentLang)
+        : (translations[currentLang] || translations.en || {});
+      if (bundle && bundle[key] !== undefined) return bundle[key];
+      return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+    }
+
     const canvas = document.getElementById('simCanvas');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf8fafc);
-    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(32, 14),
-      new THREE.MeshStandardMaterial({ color: 0xe6edf7, roughness: 1 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    scene.add(floor);
-
-    scene.add(new THREE.AmbientLight(0xffffff, 0.74));
-    const key = new THREE.DirectionalLight(0xffffff, 0.9);
-    key.position.set(8, 14, 8);
-    scene.add(key);
-
-    camera.position.set(0, 9, 15);
-    camera.lookAt(0, 1, 0);
-
-    let camTheta = 0, camPhi = Math.acos(9 / Math.sqrt(9*9+15*15)), camRadius = Math.sqrt(9*9+15*15);
-    const defaultCam = { theta: camTheta, phi: camPhi, radius: camRadius };
+    const host = document.getElementById('simHost');
+    let scene, camera, renderer, floor, plant, stepUp, tower, stepDown, city, line;
+    let camTheta = 0, camPhi = Math.acos(9 / Math.sqrt(9 * 9 + 15 * 15)), camRadius = Math.sqrt(9 * 9 + 15 * 15);
+    const defaultCam = { theta: 0, phi: camPhi, radius: camRadius };
     let userInteracted = false;
     let lossGlow = 0;
+    let running = true;
+    let lastTs = null;
+    let rafId = null;
+    let time = 0;
+    const pulses = [];
+    const lineVerts = [];
+    const pulseCount = 26;
+    const _pulsePos = { x: 0, y: 0, z: 0 };
+
+    function damp(current, target, lambda, dt) {
+      return current + (target - current) * (1 - Math.exp(-lambda * dt));
+    }
 
     function updateCameraFromSpherical() {
+      if (!camera) return;
       camera.position.x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
       camera.position.y = camRadius * Math.cos(camPhi);
       camera.position.z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
       camera.lookAt(0, 1, 0);
     }
 
-    const plant = new THREE.Mesh(
-      new THREE.BoxGeometry(2.2, 1.2, 2.2),
-      new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5 })
-    );
-    plant.position.set(-11, 0.6, 0);
-    scene.add(plant);
+    function cacheLineVerts() {
+      lineVerts.length = 0;
+      const pts = line.geometry.attributes.position.array;
+      for (let i = 0; i < pts.length; i += 3) {
+        lineVerts.push({ x: pts[i], y: pts[i + 1], z: pts[i + 2] });
+      }
+    }
 
-    const stepUp = new THREE.Mesh(
-      new THREE.BoxGeometry(2.0, 1.6, 1.6),
-      new THREE.MeshStandardMaterial({ color: 0x6366f1, roughness: 0.5 })
-    );
-    stepUp.position.set(-6.5, 0.8, 0);
-    scene.add(stepUp);
+    function linePoint(t, target) {
+      const n = lineVerts.length;
+      if (n < 2) return target;
+      const seg = (n - 1) * t;
+      const i = Math.min(n - 2, Math.floor(seg));
+      const lt = seg - i;
+      const a = lineVerts[i];
+      const b = lineVerts[i + 1];
+      target.x = a.x + (b.x - a.x) * lt;
+      target.y = a.y + (b.y - a.y) * lt;
+      target.z = a.z + (b.z - a.z) * lt;
+      return target;
+    }
 
-    const tower = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.25, 0.35, 5.5, 8),
-      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 })
-    );
-    tower.position.set(0.3, 2.75, 0);
-    scene.add(tower);
+    function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf8fafc);
+      camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-    const stepDown = new THREE.Mesh(
-      new THREE.BoxGeometry(2.0, 1.4, 1.6),
-      new THREE.MeshStandardMaterial({ color: 0x8b5cf6, roughness: 0.5 })
-    );
-    stepDown.position.set(6.4, 0.7, 0);
-    scene.add(stepDown);
+      floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(32, 14),
+        new THREE.MeshStandardMaterial({ color: 0xe6edf7, roughness: 1 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      scene.add(floor);
 
-    const city = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 2.2, 2.2),
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 })
-    );
-    city.position.set(11, 1.1, 0);
-    scene.add(city);
+      scene.add(new THREE.AmbientLight(0xffffff, 0.74));
+      const key = new THREE.DirectionalLight(0xffffff, 0.9);
+      key.position.set(8, 14, 8);
+      scene.add(key);
 
-    function buildLine() {
+      camera.position.set(0, 9, 15);
+      camera.lookAt(0, 1, 0);
+
+      plant = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 1.2, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.5 })
+      );
+      plant.position.set(-11, 0.6, 0);
+      scene.add(plant);
+
+      stepUp = new THREE.Mesh(
+        new THREE.BoxGeometry(2.0, 1.6, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x6366f1, roughness: 0.5 })
+      );
+      stepUp.position.set(-6.5, 0.8, 0);
+      scene.add(stepUp);
+
+      tower = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.35, 5.5, 8),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 })
+      );
+      tower.position.set(0.3, 2.75, 0);
+      scene.add(tower);
+
+      stepDown = new THREE.Mesh(
+        new THREE.BoxGeometry(2.0, 1.4, 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x8b5cf6, roughness: 0.5 })
+      );
+      stepDown.position.set(6.4, 0.7, 0);
+      scene.add(stepDown);
+
+      city = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 2.2, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35, emissive: 0x0369a1, emissiveIntensity: 0.12 })
+      );
+      city.position.set(11, 1.1, 0);
+      scene.add(city);
+
       const pts = [
         new THREE.Vector3(-10, 2.7, 0),
         new THREE.Vector3(-5.8, 3.3, 0),
@@ -181,123 +320,107 @@
         new THREE.Vector3(6.2, 3.2, 0),
         new THREE.Vector3(10.5, 2.7, 0)
       ];
-      return new THREE.Line(
+      line = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints(pts),
         new THREE.LineBasicMaterial({ color: 0x1d4ed8 })
       );
-    }
-    const line = buildLine();
-    scene.add(line);
+      scene.add(line);
+      cacheLineVerts();
 
-    const pulseCount = 26;
-    const pulses = [];
-    for (let i = 0; i < pulseCount; i += 1) {
-      const m = new THREE.Mesh(
-        new THREE.SphereGeometry(0.11, 12, 12),
-        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.65 })
-      );
-      scene.add(m);
-      pulses.push({ mesh: m, t: i / pulseCount });
-    }
-
-    const translations = {
-      en: {
-        back: 'Back to Topics',
-        title: '3D Transformer & Transmission Studio',
-        subtitle: 'Power station, step-up transformer, transmission tower, and city load in one 3D learning scene.',
-        controls: 'Controls',
-        plantV: 'Generator voltage Vp (kV)',
-        loadMW: 'Demand power (MW)',
-        stepRatio: 'Step-up ratio Ns/Np',
-        lineR: 'Line resistance (Ω)',
-        mode: 'Comparison mode',
-        readings: 'Readings',
-        reset: 'Reset',
-        'preset.eff': 'Efficient HV',
-        'preset.lossy': 'No step-up'
-      },
-      'zh-hk': {
-        back: '返回主題頁',
-        title: '3D 變壓器與輸電模擬',
-        subtitle: '以 3D 場景展示電站、升壓、輸電鐵塔與城市負載。',
-        controls: '控制面板',
-        plantV: '發電端電壓 Vp (kV)',
-        loadMW: '需求功率 (MW)',
-        stepRatio: '升壓比 Ns/Np',
-        lineR: '線路電阻 (Ω)',
-        mode: '比較模式',
-        readings: '讀數',
-        reset: '重設',
-        'preset.eff': '高效高壓',
-        'preset.lossy': '無升壓'
+      const pulseGeo = new THREE.SphereGeometry(0.11, 12, 12);
+      for (let i = 0; i < pulseCount; i += 1) {
+        const m = new THREE.Mesh(
+          pulseGeo,
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xf59e0b, emissiveIntensity: 0.65 })
+        );
+        scene.add(m);
+        pulses.push({ mesh: m, t: i / pulseCount });
       }
-    };
+
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+      resizeRenderer();
+      return true;
+    }
 
     function compute() {
       const plantV = Number(controls.plantV.value) * 1000;
-      const loadP = Number(controls.loadMW.value) * 1e6;
+      const sendP = Number(controls.loadMW.value) * 1e6;
       const ratio = Number(controls.stepRatio.value);
       const lineR = Number(controls.lineR.value);
       const noStep = controls.mode.value === 'no-stepup';
       const lineV = noStep ? plantV : plantV * ratio;
-      // loadP = city demand (delivered). Line current ≈ P_load / V; sending power = load + I²R
-      const lineI = loadP / Math.max(lineV, 1);
+      // HKDSE fixed sending-power model: I = P_send / Vs, P_loss = I²R
+      const lineI = sendP / Math.max(lineV, 1);
       const loss = lineI * lineI * lineR;
-      const sendP = loadP + loss;
-      const eff = (loadP / Math.max(sendP, 1e-9)) * 100;
-      return { plantV, loadP, ratio, lineR, lineV, lineI, loss, sendP, eff, noStep };
-    }
-
-    function linePoint(t) {
-      const pts = line.geometry.attributes.position.array;
-      const arr = [];
-      for (let i = 0; i < pts.length; i += 3) arr.push(new THREE.Vector3(pts[i], pts[i + 1], pts[i + 2]));
-      const seg = (arr.length - 1) * t;
-      const i = Math.min(arr.length - 2, Math.floor(seg));
-      const lt = seg - i;
-      return arr[i].clone().lerp(arr[i + 1], lt);
+      const deliv = Math.max(0, sendP - loss);
+      const eff = (deliv / Math.max(sendP, 1e-9)) * 100;
+      return { plantV, sendP, ratio, lineR, lineV, lineI, loss, deliv, eff, noStep, overloaded: loss >= sendP };
     }
 
     function updateOutputs() {
       const d = compute();
       out.plantVOut.textContent = (d.plantV / 1000).toFixed(1);
-      out.loadMWOut.textContent = (d.loadP / 1e6).toFixed(1);
+      out.loadMWOut.textContent = (d.sendP / 1e6).toFixed(1);
       out.stepRatioOut.textContent = d.ratio.toFixed(1);
       out.lineROut.textContent = d.lineR.toFixed(1);
-      out.vsOut.textContent = `${(d.lineV / 1000).toFixed(1)} kV`;
-      out.ilineOut.textContent = `${d.lineI.toFixed(1)} A`;
-      out.lossOut.textContent = `${(d.loss / 1000).toFixed(2)} kW`;
-      out.effOut.textContent = `${d.eff.toFixed(1)}%`;
+      out.vsOut.textContent = (d.lineV / 1000).toFixed(1) + ' kV';
+      out.ilineOut.textContent = d.lineI.toFixed(1) + ' A';
+      out.lossOut.textContent = (d.loss / 1000).toFixed(2) + ' kW';
+      out.pdelivOut.textContent = (d.deliv / 1e6).toFixed(2) + ' MW';
+      out.effOut.textContent = d.eff.toFixed(1) + '%';
+      out.lossWarn.classList.toggle('hidden', !d.overloaded);
+      if (!pulses.length || !line) return;
       const pulseColor = d.noStep ? 0xef4444 : 0xf59e0b;
       pulses.forEach((p) => p.mesh.material.color.setHex(pulseColor));
       line.material.color.setHex(d.noStep ? 0xef4444 : 0x1d4ed8);
     }
 
     function resizeRenderer() {
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      if (w && h && (canvas.width !== w || canvas.height !== h)) {
+      if (!renderer || !camera || !host) return;
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(dpr);
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
       }
     }
 
-    function updateLanguage(lang) {
-      (window.PhysicsI18n ? PhysicsI18n.set(lang) : localStorage.setItem('preferred_language', lang));
+    function syncPauseBtn() {
+      const btn = document.getElementById('btn-pause-tx');
+      btn.textContent = running ? t('pause') : t('resume');
+    }
+
+    function updateLanguage(lang, persist) {
+      if (persist === undefined) persist = true;
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist) {
+        if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+        else {
+          try { localStorage.setItem('preferred_language', currentLang); } catch (e) { /* ignore */ }
+        }
+      }
       document.querySelectorAll('[data-i18n]').forEach((node) => {
         const key = node.getAttribute('data-i18n');
-        if (translations[lang] && translations[lang][key]) node.textContent = translations[lang][key];
+        const text = t(key);
+        if (text) node.textContent = text;
       });
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+      document.documentElement.lang = window.PhysicsI18n
+        ? PhysicsI18n.htmlLang(currentLang)
+        : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('.lang-btn').forEach((btn) => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('text-slate-600', !active);
       });
+      syncPauseBtn();
       updateOutputs();
     }
+    window.updateLanguage = updateLanguage;
 
     Object.values(controls).forEach((el) => el.addEventListener('input', () => {
       userInteracted = true;
@@ -323,7 +446,10 @@
       updateOutputs();
     };
     document.getElementById('btn-reset-tx').onclick = () => {
-      userInteracted = true;
+      userInteracted = false;
+      running = true;
+      lastTs = null;
+      time = 0;
       controls.mode.value = 'normal';
       controls.plantV.value = 11;
       controls.stepRatio.value = 20;
@@ -333,10 +459,15 @@
       camPhi = defaultCam.phi;
       camRadius = defaultCam.radius;
       updateCameraFromSpherical();
+      syncPauseBtn();
       updateOutputs();
     };
+    document.getElementById('btn-pause-tx').onclick = () => {
+      running = !running;
+      lastTs = null;
+      syncPauseBtn();
+    };
 
-    // Spherical camera + touch on canvas
     let isCamDrag = false, startX, startY, lastTouchDist = null, lastTouchX = null, lastTouchY = null;
     canvas.addEventListener('mousedown', (e) => {
       isCamDrag = true;
@@ -394,48 +525,54 @@
     }, { passive: false });
     canvas.addEventListener('touchend', () => { lastTouchX = lastTouchY = lastTouchDist = null; });
 
-    let time = 0;
-    function animate() {
+    window.addEventListener('resize', resizeRenderer);
+
+    function animate(ts) {
+      rafId = requestAnimationFrame(animate);
+      if (!renderer) return;
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
       const d = compute();
-      time += 0.007 + d.lineI * 0.00008;
-      resizeRenderer();
 
-      if (!userInteracted) {
-        camTheta += 0.002;
-        updateCameraFromSpherical();
-      }
+      if (running) {
+        time += dt;
+        if (!userInteracted) {
+          camTheta += 0.12 * dt;
+          updateCameraFromSpherical();
+        }
 
-      const speed = 0.0032 + d.lineI * 0.00004;
-      pulses.forEach((p) => {
-        p.t = (p.t + speed) % 1;
-        p.mesh.position.copy(linePoint(p.t));
-        const targetScale = 0.7 + Math.min(1.4, d.lineI / 40);
-        p.mesh.scale.x += (targetScale - p.mesh.scale.x) * 0.08;
-        p.mesh.scale.y = p.mesh.scale.z = p.mesh.scale.x;
-      });
+        const speed = Math.min(0.22, 0.08 + d.lineI * 0.00035);
+        pulses.forEach((p) => {
+          p.t = (p.t + speed * dt) % 1;
+          linePoint(p.t, _pulsePos);
+          p.mesh.position.set(_pulsePos.x, _pulsePos.y, _pulsePos.z);
+          const targetScale = 0.7 + Math.min(1.4, d.lineI / 40);
+          const s = damp(p.mesh.scale.x, targetScale, 5, dt);
+          p.mesh.scale.set(s, s, s);
+        });
 
-      // Loss glow on line (lerp)
-      const targetGlow = Math.min(1, d.loss / 5e5);
-      lossGlow += (targetGlow - lossGlow) * 0.08;
-      line.material.opacity = 0.55 + lossGlow * 0.45;
-      line.material.transparent = true;
+        const targetGlow = Math.min(1, d.loss / 5e5);
+        lossGlow = damp(lossGlow, targetGlow, 5, dt);
+        line.material.opacity = 0.55 + lossGlow * 0.45;
+        line.material.transparent = true;
 
-      tower.rotation.y += 0.003;
-      if (city.material.emissiveIntensity !== undefined) {
-        city.material.emissiveIntensity = 0.12 + 0.1 * Math.sin(time * 2);
+        if (city && city.material.emissiveIntensity !== undefined) {
+          city.material.emissiveIntensity = 0.12 + 0.1 * Math.sin(time * 2);
+        }
       }
 
       renderer.render(scene, camera);
-      requestAnimationFrame(animate);
     }
 
+    if (window.PhysicsGlOverlay && PhysicsGlOverlay.guard) PhysicsGlOverlay.guard(initThree);
+    else initThree();
     updateOutputs();
-    updateLanguage((window.PhysicsI18n ? PhysicsI18n.get() : 'en'));
+    updateLanguage(currentLang, false);
     updateCameraFromSpherical();
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
   </script>
 
-    <!-- Practice Questions Widget -->
     <script src="practice_questions.js"></script>
     <script src="practice_questions_data.js"></script>
     <script>initPracticeQuestions('transformer_power');</script>
