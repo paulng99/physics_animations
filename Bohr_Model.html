@@ -16,8 +16,15 @@
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
     #three-container {
-      width: 100%; height: 420px; cursor: grab; border-radius: 12px;
+      width: 100%; height: 320px; cursor: grab; border-radius: 12px;
       overflow: hidden; background: #020617; touch-action: none;
+    }
+    @media (min-width: 640px) { #three-container { height: 420px; } }
+    #levelCanvas { width: 100%; height: 220px; display: block; }
+    #specCanvas { width: 100%; height: 96px; display: block; }
+    @media (min-width: 640px) {
+      #levelCanvas { height: 280px; }
+      #specCanvas { height: 110px; }
     }
     #three-container:active { cursor: grabbing; }
     input[type="range"] {
@@ -38,8 +45,9 @@
         <span>←</span><span data-i18n="nav.back">Back</span>
       </a>
       <div class="flex gap-2">
-        <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium hover:bg-blue-100" data-lang="zh-hk">繁</button>
         <button onclick="setLanguage('en')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" data-lang="en">EN</button>
+        <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium hover:bg-blue-100" data-lang="zh-hk">繁</button>
+        <button onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium hover:bg-blue-100" data-lang="zh-cn">简</button>
       </div>
     </div>
   </nav>
@@ -77,7 +85,7 @@
               <span data-i18n="controls.photonE">Photon energy</span>
               <span id="eVal" class="font-semibold text-purple-600">1.89 eV</span>
             </div>
-            <input id="eSlider" type="range" min="0.30" max="13.60" value="1.89" step="0.01" class="w-full accent-purple-600" />
+            <input id="eSlider" type="range" min="0.10" max="13.60" value="1.89" step="0.01" class="w-full accent-purple-600" />
             <div class="flex justify-between text-xs text-slate-500 mt-1">
               <span id="lamVal" class="font-semibold text-amber-600">656 nm</span>
               <span id="seriesHint" class="text-slate-500">Balmer</span>
@@ -90,10 +98,10 @@
           </div>
 
           <div class="flex flex-wrap gap-2">
-            <button data-pe="10.20" class="pe-btn px-3 py-2 rounded-lg bg-violet-50 text-violet-700 text-xs font-semibold border border-violet-100 min-h-[44px]">Lyman-α 10.20</button>
-            <button data-pe="1.89" class="pe-btn px-3 py-2 rounded-lg bg-red-50 text-red-700 text-xs font-semibold border border-red-100 min-h-[44px]">H-α 1.89</button>
-            <button data-pe="2.55" class="pe-btn px-3 py-2 rounded-lg bg-sky-50 text-sky-700 text-xs font-semibold border border-sky-100 min-h-[44px]">H-β 2.55</button>
-            <button data-pe="12.09" class="pe-btn px-3 py-2 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100 min-h-[44px]">n=1→3 12.09</button>
+            <button data-pe="10.20" class="pe-btn px-3 py-2 rounded-lg bg-violet-50 text-violet-700 text-xs font-semibold border border-violet-100 min-h-[44px]" data-i18n="pe.lyman">Lyman-α 10.20</button>
+            <button data-pe="1.89" class="pe-btn px-3 py-2 rounded-lg bg-red-50 text-red-700 text-xs font-semibold border border-red-100 min-h-[44px]" data-i18n="pe.halpha">H-α 1.89</button>
+            <button data-pe="2.55" class="pe-btn px-3 py-2 rounded-lg bg-sky-50 text-sky-700 text-xs font-semibold border border-sky-100 min-h-[44px]" data-i18n="pe.hbeta">H-β 2.55</button>
+            <button data-pe="12.09" class="pe-btn px-3 py-2 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100 min-h-[44px]" data-i18n="pe.n13">n=1→3 12.09</button>
           </div>
 
           <div id="missionBox" class="hidden bg-blue-50 border border-blue-100 rounded-xl p-3 space-y-2">
@@ -127,15 +135,15 @@
             <span class="bg-black/50 text-amber-300 px-3 py-1 rounded-full text-[10px] font-bold" data-i18n="legend.photon">Photon</span>
             <span class="bg-black/50 text-slate-200 px-3 py-1 rounded-full text-[10px] font-bold" data-i18n="legend.orbit">Orbit n²</span>
           </div>
-          <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint">Drag • Wheel • Pinch • Tap orbit</div>
+          <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none hidden sm:block" data-i18n="hint">Drag • Wheel • Pinch • Tap orbit</div>
         </div>
         <div class="bg-white rounded-2xl border-2 border-slate-200 p-4">
           <h3 class="font-semibold text-sm mb-2" data-i18n="canvas.levels">Energy levels</h3>
-          <canvas id="levelCanvas" width="900" height="280" class="w-full rounded-lg bg-slate-50"></canvas>
+          <canvas id="levelCanvas" class="w-full rounded-lg bg-slate-50"></canvas>
         </div>
         <div class="bg-white rounded-2xl border-2 border-slate-200 p-4">
           <h3 class="font-semibold text-sm mb-2" data-i18n="canvas.emitted">Collected emission lines</h3>
-          <canvas id="specCanvas" width="900" height="90" class="w-full rounded-lg bg-slate-950"></canvas>
+          <canvas id="specCanvas" class="w-full rounded-lg bg-slate-950"></canvas>
         </div>
       </section>
     </div>
@@ -152,10 +160,10 @@
         <p data-i18n="modal.p2">A photon is absorbed only if hf exactly equals the gap to a higher level. Emission occurs when the electron falls, releasing a photon of the same colour.</p>
         <p data-i18n="modal.p3">Series: Lyman (to n=1, UV), Balmer (to n=2, visible), Paschen (to n=3, IR). Rydberg: 1/λ = R(1/n<sub>f</sub>² − 1/n<sub>i</sub>²).</p>
         <div class="flex flex-wrap gap-2 pt-2">
-          <span class="px-3 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold">Nucleus / ΔE</span>
-          <span class="px-3 py-1 rounded-full bg-green-100 text-green-700 text-xs font-bold">Electron / orbit</span>
-          <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-bold">Photon</span>
-          <span class="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-bold">E<sub>n</sub></span>
+          <span class="px-3 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold" data-i18n="modal.badgeNucleus">Nucleus / ΔE</span>
+          <span class="px-3 py-1 rounded-full bg-green-100 text-green-700 text-xs font-bold" data-i18n="modal.badgeElectron">Electron / orbit</span>
+          <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-bold" data-i18n="modal.badgePhoton">Photon</span>
+          <span class="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-bold" data-i18n="modal.badgeEnergy">E<sub>n</sub></span>
         </div>
       </div>
     </div>
@@ -201,7 +209,17 @@
         'm3.title': 'Mission 3 · Lyman-α',
         'm3.text': 'From any n > 1, emit down to n = 1 to produce Lyman-α (or a Lyman photon).',
         'm4.title': 'Mission 4 · Cascade',
-        'm4.text': 'Start at n = 4 and cascade to the ground state using only emissions (no absorption).'
+        'm4.text': 'Start at n = 4 and cascade to the ground state using only emissions (no absorption).',
+        'modal.badgeNucleus': 'Nucleus / ΔE',
+        'modal.badgeElectron': 'Electron / orbit',
+        'modal.badgePhoton': 'Photon',
+        'modal.badgeEnergy': 'Eₙ',
+        'series.lyman': 'Lyman', 'series.balmer': 'Balmer', 'series.paschen': 'Paschen',
+        'series.brackett': 'Brackett', 'series.pfund': 'Pfund',
+        'hint.need': 'need {e} eV',
+        'jump.abs': 'abs', 'jump.em': 'em',
+        'unit.nm': 'nm', 'unit.um': 'μm',
+        'pe.lyman': 'Lyman-α 10.20', 'pe.halpha': 'H-α 1.89', 'pe.hbeta': 'H-β 2.55', 'pe.n13': 'n=1→3 12.09'
       },
       'zh-hk': {
         'nav.back': '返回',
@@ -235,18 +253,72 @@
         'm3.title': '任務 3 · 萊曼-α',
         'm3.text': '從任何 n > 1 發射至 n = 1，產生萊曼光子。',
         'm4.title': '任務 4 · 級聯',
-        'm4.text': '由 n = 4 出發，只用發射（不可吸收）級聯至基態。'
+        'm4.text': '由 n = 4 出發，只用發射（不可吸收）級聯至基態。',
+        'modal.badgeNucleus': '原子核 / ΔE',
+        'modal.badgeElectron': '電子 / 軌道',
+        'modal.badgePhoton': '光子',
+        'modal.badgeEnergy': 'Eₙ',
+        'series.lyman': '萊曼', 'series.balmer': '巴耳末', 'series.paschen': '帕申',
+        'series.brackett': '布拉克', 'series.pfund': '蒲芬德',
+        'hint.need': '需要 {e} eV',
+        'jump.abs': '吸收', 'jump.em': '發射',
+        'unit.nm': 'nm', 'unit.um': 'μm',
+        'pe.lyman': '萊曼-α 10.20', 'pe.halpha': 'H-α 1.89', 'pe.hbeta': 'H-β 2.55', 'pe.n13': 'n=1→3 12.09'
+      },
+      'zh-cn': {
+        'nav.back': '返回',
+        'page.title': '玻尔模型游戏',
+        'page.subtitle': '点击轨道或发射光子。电子只在 hf = |Ei − Ef| 时跃迁。完成巴耳末系与莱曼系任务。',
+        'btn.explain': '解释', 'btn.reset': '重置', 'btn.fire': '发射光子', 'btn.emit': '发射至 n−1',
+        'btn.skip': '跳过任务',
+        'mode.explore': '探索', 'mode.mission': '任务',
+        'controls.title': '控制', 'controls.target': '点击目标轨道',
+        'controls.photonE': '光子能量',
+        'readings.title': '实时数据', 'readings.energy': 'En = −13.6/n²',
+        'readings.radius': 'rn = n² a₀', 'readings.delta': '所需 ΔE',
+        'status.ready': '点击较高轨道后发射对应光子，或点击较低轨道以发射。',
+        'status.absorbed': '已吸收——电子向上跃迁。',
+        'status.emitted': '已发射——释出光子。',
+        'status.nomatch': '不允许跃迁：hf 必须等于 |Ei − Ef|。',
+        'status.ground': '已在基态 n = 1。吸收紫外光子以激发。',
+        'status.needhigher': '要向上跃迁，请发射能量刚好等于能级差的光子。',
+        'legend.nucleus': '质子 (+)', 'legend.electron': '电子', 'legend.photon': '光子', 'legend.orbit': '轨道 n²',
+        hint: '拖曳 • 滚轮 • 双指缩放 • 点轨道',
+        'canvas.levels': '能级', 'canvas.emitted': '已收集发射谱线',
+        'modal.title': '玻尔假设',
+        'modal.p1': '电子处于角动量为 nħ 的定态轨道，能量 En = −13.6 eV / n²。半径随 n² 增大。',
+        'modal.p2': '光子只在 hf 刚好等于较高能级差时被吸收。电子下落时发射相同颜色的光子。',
+        'modal.p3': '谱系：莱曼（至 n=1，紫外）、巴耳末（至 n=2，可见）、帕申（至 n=3，红外）。里德伯：1/λ = R(1/nf² − 1/ni²)。',
+        'mission.done': '任务完成！',
+        'm1.title': '任务 1 · H-α',
+        'm1.text': '产生红色巴耳末光子：先激发至 n = 3，再发射 n = 3 → 2（656 nm）。',
+        'm2.title': '任务 2 · 巴耳末全套',
+        'm2.text': '收集四条可见巴耳末线：H-α、H-β、H-γ、H-δ。',
+        'm3.title': '任务 3 · 莱曼-α',
+        'm3.text': '从任何 n > 1 发射至 n = 1，产生莱曼光子。',
+        'm4.title': '任务 4 · 级联',
+        'm4.text': '由 n = 4 出发，只用发射（不可吸收）级联至基态。',
+        'modal.badgeNucleus': '原子核 / ΔE',
+        'modal.badgeElectron': '电子 / 轨道',
+        'modal.badgePhoton': '光子',
+        'modal.badgeEnergy': 'Eₙ',
+        'series.lyman': '莱曼', 'series.balmer': '巴耳末', 'series.paschen': '帕申',
+        'series.brackett': '布拉开', 'series.pfund': '普丰德',
+        'hint.need': '需要 {e} eV',
+        'jump.abs': '吸收', 'jump.em': '发射',
+        'unit.nm': 'nm', 'unit.um': 'μm',
+        'pe.lyman': '莱曼-α 10.20', 'pe.halpha': 'H-α 1.89', 'pe.hbeta': 'H-β 2.55', 'pe.n13': 'n=1→3 12.09'
       }
     };
-
-    let currentLang = (localStorage.getItem('preferred_language') || 'en').toLowerCase();
-    if (currentLang.startsWith('zh') || currentLang === 'cn' || currentLang === 'hk') currentLang = 'zh-hk';
-    else currentLang = 'en';
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
+    let currentLang = window.PhysicsI18n ? PhysicsI18n.get() : 'en';
 
     function En(n) { return -E1 / (n * n); }
     function dE(ni, nf) { return Math.abs(En(ni) - En(nf)); }
     function lam(ni, nf) { return HC / dE(ni, nf); }
-    function seriesName(nf) { return nf === 1 ? 'Lyman' : nf === 2 ? 'Balmer' : nf === 3 ? 'Paschen' : nf === 4 ? 'Brackett' : 'Pfund'; }
+    function seriesName(nf) {
+      return nf === 1 ? t('series.lyman') : nf === 2 ? t('series.balmer') : nf === 3 ? t('series.paschen') : nf === 4 ? t('series.brackett') : t('series.pfund');
+    }
 
     const state = {
       n: 2,
@@ -267,19 +339,22 @@
 
     function t(k) { return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[k] : translations[currentLang]?.[k]) ?? translations.en?.[k] ?? k; }
 
-    function setLanguage(lang) {
-      currentLang = lang === 'en' ? 'en' : 'zh-hk';
-      (window.PhysicsI18n ? PhysicsI18n.set(currentLang) : localStorage.setItem('preferred_language', currentLang));
-      document.documentElement.lang = currentLang === 'zh-hk' ? 'zh-HK' : 'en';
+    function setLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      else if (persist) localStorage.setItem('preferred_language', currentLang);
+      document.documentElement.lang = window.PhysicsI18n
+        ? PhysicsI18n.htmlLang(currentLang)
+        : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        const val = translations[currentLang]?.[key];
+        const val = t(key);
         if (!val) return;
-        if (key.includes('modal') || key.includes('subtitle')) el.innerHTML = val;
+        if (key.includes('modal') || key.includes('subtitle') || key.includes('readings.')) el.innerHTML = val;
         else el.textContent = val;
       });
       document.querySelectorAll('.lang-btn').forEach(btn => {
-        const a = btn.dataset.lang === currentLang;
+        const a = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : btn.dataset.lang === currentLang;
         btn.classList.toggle('bg-blue-600', a);
         btn.classList.toggle('text-white', a);
       });
@@ -314,8 +389,10 @@
     let camTheta = 0.7, camPhi = 1.05, camRadius = 18;
     const defaultCam = { theta: 0.7, phi: 1.05, radius: 18 };
     let isCameraDrag = false, startCamX, startCamY, dragMoved = false;
-    const raycaster = new THREE.Raycaster();
-    const mouse = new THREE.Vector2();
+    let raycaster, mouse;
+    let lastTs = null, rafId = null;
+    let photonGeo;
+    const photonPool = [];
 
     function orbitRadius(n) { return 0.55 * n * n; }
 
@@ -379,6 +456,7 @@
     }
 
     function pickOrbit(cx, cy) {
+      if (!renderer || !raycaster || !mouse) return;
       const rect = renderer.domElement.getBoundingClientRect();
       mouse.x = ((cx - rect.left) / rect.width) * 2 - 1;
       mouse.y = -((cy - rect.top) / rect.height) * 2 + 1;
@@ -391,13 +469,22 @@
     }
 
     function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x020617);
-      camera = new THREE.PerspectiveCamera(45, container.offsetWidth / container.offsetHeight, 0.1, 200);
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 200);
       renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(container.offsetWidth, container.offsetHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
       container.appendChild(renderer.domElement);
+      photonGeo = new THREE.SphereGeometry(0.12, 10, 10);
       scene.add(new THREE.AmbientLight(0xffffff, 0.45));
       const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(8, 12, 6); scene.add(sun);
 
@@ -432,7 +519,10 @@
 
       setupCameraControls();
       updateCameraFromSpherical();
-      animate();
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+      lastTs = null;
+      rafId = requestAnimationFrame(animate);
+      return true;
     }
 
     function makeLabel(text) {
@@ -450,18 +540,35 @@
       return sp;
     }
 
-    function spawnPhoton(from, to, nm, outward) {
-      const col = threeCol(nm);
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), new THREE.MeshBasicMaterial({ color: col }));
-      mesh.position.copy(from);
-      scene.add(mesh);
-      const dir = outward ? to.clone().sub(from).normalize() : to.clone().sub(from).normalize();
-      photons.push({ mesh, vel: dir.multiplyScalar(0.16), life: 0 });
+    function recyclePhoton(p) {
+      scene.remove(p.mesh);
+      p.mesh.visible = false;
+      photonPool.push(p.mesh);
     }
 
-    function animate() {
-      requestAnimationFrame(animate);
-      electronAngle += 0.03 / Math.max(1, state.n * 0.45);
+    function spawnPhoton(from, to, nm, outward) {
+      if (!scene || !photonGeo) return;
+      const col = threeCol(nm);
+      const mesh = photonPool.pop() || new THREE.Mesh(photonGeo, new THREE.MeshBasicMaterial({ color: col }));
+      if (!mesh.material) mesh.material = new THREE.MeshBasicMaterial({ color: col });
+      else mesh.material.color.copy(col);
+      mesh.visible = true;
+      mesh.position.copy(from);
+      scene.add(mesh);
+      const dir = to.clone().sub(from);
+      if (dir.lengthSq() < 1e-8) dir.set(1, 0, 0);
+      else dir.normalize();
+      photons.push({ mesh, vel: dir.multiplyScalar(9.6), life: 0 });
+    }
+
+    function animate(ts) {
+      rafId = requestAnimationFrame(animate);
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (!renderer || !electron) return;
+      // Bohr: v_n ∝ 1/n and r_n ∝ n², so ω_n ∝ 1/n³
+      electronAngle += (5.5 / (state.n * state.n * state.n)) * dt;
       const r = orbitRadius(state.n);
       electron.position.set(Math.cos(electronAngle) * r, 0.02, Math.sin(electronAngle) * r);
       orbitRings.forEach(ring => {
@@ -474,11 +581,11 @@
       });
       for (let i = photons.length - 1; i >= 0; i--) {
         const p = photons[i];
-        p.mesh.position.add(p.vel);
-        p.life++;
-        if (p.life > 90) { scene.remove(p.mesh); photons.splice(i, 1); }
+        p.mesh.position.addScaledVector(p.vel, dt);
+        p.life += dt;
+        if (p.life > 1.5) { recyclePhoton(p); photons.splice(i, 1); }
       }
-      if (state.flash > 0) state.flash--;
+      if (state.flash > 0) state.flash = Math.max(0, state.flash - dt);
       renderer.render(scene, camera);
     }
 
@@ -500,7 +607,7 @@
       else spawnPhoton(from, new THREE.Vector3(8, 3, (Math.random() - 0.5) * 4), nm, true);
       state.lastJump = { ni, nf, nm, kind };
       state.n = nf;
-      state.flash = 40;
+      state.flash = 0.67;
       if (kind === 'emit') {
         const key = ni + '→' + nf;
         if (!state.collected.find(x => x.key === key)) state.collected.push({ key, ni, nf, nm });
@@ -539,7 +646,7 @@
       if (n < state.n) emitTo(n);
       else if (n > state.n) {
         const need = dE(state.n, n);
-        state.photonE = +need.toFixed(2);
+        state.photonE = Math.max(0.10, +need.toFixed(2));
         document.getElementById('eSlider').value = state.photonE;
         updateReadings();
         setStatus('status.needhigher', 'text-blue-600');
@@ -559,6 +666,9 @@
       state.missionScore = 0;
       state.m1saw3 = false;
       state.m4lockAbsorb = false;
+      state.m4started = false;
+      state.collected = [];
+      state.lastJump = null;
       state.n = 1;
       document.getElementById('missionBox').classList.remove('hidden');
       document.getElementById('modeExplore').className = 'px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold min-h-[44px]';
@@ -595,6 +705,7 @@
         if (state.mission === 3) { state.n = 4; state.m4lockAbsorb = true; state.m4started = true; }
         setStatus('mission.done', 'text-green-600');
       } else {
+        state.m4lockAbsorb = false;
         setStatus('mission.done', 'text-green-600');
       }
       updateMissionUI();
@@ -632,11 +743,11 @@
     function updateReadings() {
       document.getElementById('eVal').textContent = state.photonE.toFixed(2) + ' eV';
       const nm = HC / state.photonE;
-      document.getElementById('lamVal').textContent = nm < 1000 ? nm.toFixed(0) + ' nm' : (nm / 1000).toFixed(2) + ' μm';
+      document.getElementById('lamVal').textContent = nm < 1000 ? nm.toFixed(0) + ' ' + t('unit.nm') : (nm / 1000).toFixed(2) + ' ' + t('unit.um');
       let hint = '—';
       const nf = matchUpFrom(state.n, state.photonE);
       if (nf) hint = seriesName(state.n) + ' n=' + state.n + '→' + nf;
-      else if (state.target > state.n) hint = 'need ' + dE(state.n, state.target).toFixed(2) + ' eV';
+      else if (state.target > state.n) hint = t('hint.need').replace('{e}', dE(state.n, state.target).toFixed(2));
       document.getElementById('seriesHint').textContent = hint;
       document.getElementById('readN').textContent = state.n;
       document.getElementById('readE').textContent = En(state.n).toFixed(2) + ' eV';
@@ -649,31 +760,63 @@
       }
     }
 
+    function fitCanvas(canvas, ctx) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = Math.max(1, Math.round(rect.width));
+      const cssH = Math.max(1, Math.round(rect.height));
+      const targetW = Math.round(cssW * dpr);
+      const targetH = Math.round(cssH * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w: cssW, h: cssH, dpr };
+    }
+
     function drawLevels() {
       const c = document.getElementById('levelCanvas');
       const ctx = c.getContext('2d');
-      const W = c.width, H = c.height;
+      const fit = fitCanvas(c, ctx);
+      const W = fit.w, H = fit.h;
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, W, H);
-      const padL = 80, padR = 36, padT = 16, padB = 20;
-      const yOf = n => padT + (NMAX - n) * (H - padT - padB) / (NMAX - 1);
+      const padL = Math.min(118, Math.max(78, W * 0.22)), padR = 28, padT = 18, padB = 18;
+      const eMin = En(1), eMax = 0;
+      const yOf = n => {
+        const frac = (En(n) - eMin) / (eMax - eMin);
+        return padT + (1 - frac) * (H - padT - padB);
+      };
       ctx.font = '12px Inter';
+      const labelY = {};
+      let prevLabel = padT - 2;
+      for (let n = NMAX; n >= 1; n--) {
+        let y = yOf(n);
+        if (y < prevLabel + 14) y = prevLabel + 14;
+        labelY[n] = y;
+        prevLabel = y;
+      }
+      if (labelY[1] > H - 8) {
+        const shift = labelY[1] - (H - 8);
+        for (let n = 1; n <= NMAX; n++) labelY[n] -= shift;
+      }
       for (let n = 1; n <= NMAX; n++) {
-        const y = yOf(n);
+        const lineY = yOf(n);
         ctx.strokeStyle = n === state.n ? '#16a34a' : n === state.target ? '#2563eb' : '#64748b';
         ctx.lineWidth = n === state.n ? 3 : 1.5;
-        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(padL, lineY); ctx.lineTo(W - padR, lineY); ctx.stroke();
         ctx.fillStyle = '#334155'; ctx.textAlign = 'right';
-        ctx.fillText('n=' + n + '  ' + En(n).toFixed(2) + ' eV', padL - 8, y + 4);
+        ctx.fillText('n=' + n + '  ' + En(n).toFixed(2) + ' eV', padL - 8, labelY[n] + 4);
       }
       if (state.lastJump) {
         const { ni, nf, nm, kind } = state.lastJump;
-        const x = padL + 180;
+        const x = padL + Math.min(180, W * 0.28);
         const cRgb = wavelengthToRGB(nm);
         ctx.strokeStyle = rgbCss(cRgb); ctx.fillStyle = rgbCss(cRgb); ctx.lineWidth = 2.5;
         arrow(ctx, x, yOf(ni), x, yOf(nf));
         ctx.font = '11px Inter'; ctx.textAlign = 'left';
-        ctx.fillText((kind === 'absorb' ? 'abs ' : 'em ') + ni + '→' + nf + '  ' + nm.toFixed(0) + ' nm', x + 10, (yOf(ni) + yOf(nf)) / 2);
+        ctx.fillText((kind === 'absorb' ? t('jump.abs') : t('jump.em')) + ' ' + ni + '→' + nf + '  ' + nm.toFixed(0) + ' ' + t('unit.nm'), x + 10, (yOf(ni) + yOf(nf)) / 2);
       }
       ctx.fillStyle = '#16a34a';
       ctx.beginPath(); ctx.arc(W - padR - 16, yOf(state.n), 7, 0, Math.PI * 2); ctx.fill();
@@ -690,13 +833,32 @@
     function drawSpec() {
       const c = document.getElementById('specCanvas');
       const ctx = c.getContext('2d');
-      const W = c.width, H = c.height;
+      const fit = fitCanvas(c, ctx);
+      const W = fit.w, H = fit.h;
       ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, W, H);
       const pad = 24;
-      const xOf = nm => pad + (Math.min(750, Math.max(380, nm)) - 380) / 370 * (W - 2 * pad);
-      state.collected.forEach(line => {
-        const vis = line.nm >= 380 && line.nm <= 750;
-        const x = vis ? xOf(line.nm) : pad + (line.nf === 1 ? 8 : W - pad - 8);
+      const uvBand = Math.max(36, W * 0.16);
+      const irBand = Math.max(36, W * 0.16);
+      const visL = pad + uvBand;
+      const visR = W - pad - irBand;
+      const xOf = nm => visL + (Math.min(750, Math.max(380, nm)) - 380) / 370 * (visR - visL);
+      const uvLines = state.collected.filter(l => l.nm < 380);
+      const irLines = state.collected.filter(l => l.nm > 750);
+      const visLines = state.collected.filter(l => l.nm >= 380 && l.nm <= 750);
+      function placeBand(lines, x0, x1) {
+        lines.forEach((line, i) => {
+          const x = lines.length === 1 ? (x0 + x1) / 2 : x0 + (i + 0.5) * (x1 - x0) / lines.length;
+          ctx.strokeStyle = rgbCss(wavelengthToRGB(line.nm));
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(x, 12); ctx.lineTo(x, H - 22); ctx.stroke();
+          ctx.fillStyle = '#e2e8f0'; ctx.font = '9px Inter'; ctx.textAlign = 'center';
+          ctx.fillText(line.nm.toFixed(0), x, H - 8);
+        });
+      }
+      placeBand(uvLines, pad, visL - 6);
+      placeBand(irLines, visR + 6, W - pad);
+      visLines.forEach(line => {
+        const x = xOf(line.nm);
         ctx.strokeStyle = rgbCss(wavelengthToRGB(line.nm));
         ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(x, 12); ctx.lineTo(x, H - 22); ctx.stroke();
@@ -725,7 +887,7 @@
       if (state.mission < MISSIONS - 1) {
         state.mission += 1;
         if (state.mission === 3) { state.n = 4; state.m4lockAbsorb = true; state.m4started = true; }
-        updateMissionUI(); updateReadings(); refreshNButtons();
+        updateMissionUI(); updateReadings(); refreshNButtons(); drawAll();
       }
     };
     document.getElementById('resetBtn').onclick = () => {
@@ -734,7 +896,9 @@
       document.getElementById('eSlider').value = 1.89;
       camTheta = defaultCam.theta; camPhi = defaultCam.phi; camRadius = defaultCam.radius;
       updateCameraFromSpherical();
-      photons.forEach(p => scene.remove(p.mesh)); photons = [];
+      photons.forEach(recyclePhoton); photons = [];
+      lastTs = null;
+      state.m4started = false;
       stopMissions();
       updateReadings(); refreshNButtons(); drawAll();
       setStatus('status.ready', 'text-slate-500');
@@ -743,18 +907,26 @@
     document.getElementById('closeExplain').onclick = () => document.getElementById('explainModal').classList.add('hidden');
     document.getElementById('explainModal').addEventListener('click', e => { if (e.target.id === 'explainModal') e.target.classList.add('hidden'); });
     window.addEventListener('resize', () => {
-      if (!camera) return;
-      camera.aspect = container.offsetWidth / container.offsetHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(container.offsetWidth, container.offsetHeight);
+      if (camera && renderer && container) {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w > 0 && h > 0) {
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(w, h);
+        }
+      }
+      drawAll();
     });
 
     window.setLanguage = setLanguage;
     refreshNButtons();
-    setLanguage(currentLang);
+    setLanguage(currentLang, false);
     updateReadings();
     drawAll();
-    initThree();
+    if (window.PhysicsGlOverlay && PhysicsGlOverlay.guard) PhysicsGlOverlay.guard(initThree);
+    else initThree();
   </script>
   <script src="practice_questions.js"></script>
   <script src="practice_questions_data.js"></script>

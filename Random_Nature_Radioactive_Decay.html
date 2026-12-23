@@ -13,8 +13,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
-    #three-container { width: 100%; height: 460px; cursor: grab; border-radius: 12px; overflow: hidden; background: #f1f5f9; }
+    #three-container {
+      width: 100%; height: 320px; cursor: grab; border-radius: 12px; overflow: hidden;
+      background: #f1f5f9; touch-action: none;
+    }
+    @media (min-width: 640px) { #three-container { height: 460px; } }
     #three-container:active { cursor: grabbing; }
+    input[type="range"] { min-height: 44px; }
   </style>
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 text-slate-800 antialiased">
@@ -24,6 +29,7 @@
       <div class="flex gap-2">
         <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" data-lang="en" onclick="setLanguage('en')">EN</button>
         <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" data-lang="zh-hk" onclick="setLanguage('zh-hk')">繁</button>
+        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" data-lang="zh-cn" onclick="setLanguage('zh-cn')">简</button>
       </div>
     </div>
   </nav>
@@ -40,22 +46,23 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="flex justify-between items-center">
             <h2 class="font-semibold" data-i18n="controls.title">Controls</h2>
-            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:underline" data-i18n="btn.reset">Reset</button>
+            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:underline min-h-[44px]" data-i18n="btn.reset">Reset</button>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button id="sampleBtn" class="px-3 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold" data-i18n="btn.sample">1-min reading</button>
-            <button id="autoBtn" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold" data-i18n="btn.auto">Auto</button>
+            <button id="sampleBtn" class="px-3 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold min-h-[44px]" data-i18n="btn.sample">1-min reading</button>
+            <button id="autoBtn" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold min-h-[44px]" data-i18n="btn.auto">Auto</button>
           </div>
           <div>
-            <div class="flex justify-between text-sm mb-1"><span data-i18n="controls.source">Mean count rate</span><span id="sourceVal" class="font-semibold text-blue-600">24 /min</span></div>
+            <div class="flex justify-between text-sm mb-1"><span data-i18n="controls.source">λ per nucleus</span><span id="sourceVal" class="font-semibold text-blue-600">0.33 /min</span></div>
             <input id="sourceSlider" type="range" min="8" max="60" value="24" class="w-full accent-blue-600" />
           </div>
           <div>
             <div class="flex justify-between text-sm mb-1"><span data-i18n="controls.nuclei">Nuclei shown</span><span id="nucleiVal" class="font-semibold text-blue-600">72</span></div>
             <input id="nucleiSlider" type="range" min="30" max="120" value="72" step="6" class="w-full accent-blue-600" />
           </div>
+          <div class="flex justify-between text-sm"><span class="text-slate-500" data-i18n="controls.activity">Mean activity A = λN</span><span id="activityVal" class="font-semibold text-red-600">24 /min</span></div>
           <label class="block text-sm font-medium text-slate-600" data-i18n="controls.conditions">Conditions</label>
-          <select id="conditionSelect" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          <select id="conditionSelect" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm min-h-[44px]">
             <option value="room" data-i18n="conditions.room">Room</option>
             <option value="hot" data-i18n="conditions.hot">Heated</option>
             <option value="cold" data-i18n="conditions.cold">Cooled</option>
@@ -80,7 +87,7 @@
             <div class="rounded-xl bg-slate-50 p-2"><div class="text-xs text-slate-500" data-i18n="dice.sixes">Sixes</div><div id="diceSixes" class="font-bold text-green-600">0</div></div>
             <div class="rounded-xl bg-slate-50 p-2"><div class="text-xs text-slate-500">P</div><div class="font-bold text-blue-600">1/6</div></div>
           </div>
-          <button id="rollDiceBtn" class="w-full px-3 py-2 rounded-xl bg-green-600 text-white font-semibold text-sm" data-i18n="btn.roll">Roll 12 dice</button>
+          <button id="rollDiceBtn" class="w-full px-3 py-2 rounded-xl bg-green-600 text-white font-semibold text-sm min-h-[44px]" data-i18n="btn.roll">Roll 12 dice</button>
         </div>
       </aside>
 
@@ -91,7 +98,7 @@
             <span class="bg-white/80 backdrop-blur px-3 py-1 rounded-full text-[10px] font-bold text-red-600" data-i18n="legend.decay">Decay flash</span>
             <span class="bg-white/80 backdrop-blur px-3 py-1 rounded-full text-[10px] font-bold text-slate-600" data-i18n="legend.gm">GM tube</span>
           </div>
-          <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint">Drag • Wheel • Pinch</div>
+          <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none hidden sm:block" data-i18n="hint">Drag • Wheel • Pinch</div>
         </div>
       </section>
     </div>
@@ -104,103 +111,153 @@
         'hero.title': '3D Random Nature of Radioactive Decay',
         'hero.subtitle': 'Individual decays are unpredictable; the probability in a time interval can be estimated.',
         'controls.title': 'Controls', 'btn.reset': 'Reset', 'btn.sample': '1-min reading', 'btn.auto': 'Auto', 'btn.stop': 'Stop',
-        'controls.source': 'Mean count rate', 'controls.nuclei': 'Nuclei shown', 'controls.conditions': 'Conditions',
+        'controls.source': 'λ per nucleus', 'controls.nuclei': 'Nuclei shown', 'controls.activity': 'Mean activity A = λN',
+        'controls.conditions': 'Conditions',
         'controls.note': 'Surroundings do not change decay probability.',
         'conditions.room': 'Room', 'conditions.hot': 'Heated', 'conditions.cold': 'Cooled', 'conditions.pressure': 'High pressure',
         'stats.title': 'GM Readings', 'stats.latest': 'Latest', 'stats.mean': 'Mean', 'stats.readings': 'History',
         'dice.title': 'Dice analogy', 'dice.desc': 'A six is like one nucleus decaying — unpredictable, known probability 1/6.',
         'dice.rolls': 'Rolls', 'dice.sixes': 'Sixes', 'btn.roll': 'Roll 12 dice',
-        'legend.nucleus': 'Undecayed', 'legend.decay': 'Decay flash', 'legend.gm': 'GM tube', hint: 'Drag • Wheel • Pinch'
+        'legend.nucleus': 'Undecayed', 'legend.decay': 'Decay flash', 'legend.gm': 'GM tube', hint: 'Drag • Wheel • Pinch',
+        'unit.perMin': '/min'
       },
       'zh-hk': {
         'nav.back': '返回主題頁', 'hero.tag': 'HKDSE 放射',
         'hero.title': '3D 放射性衰變的隨機本質',
         'hero.subtitle': '個別核衰變無法預測，但可估計某時段內的衰變機率。',
         'controls.title': '控制', 'btn.reset': '重設', 'btn.sample': '1 分鐘讀數', 'btn.auto': '自動', 'btn.stop': '停止',
-        'controls.source': '平均計數率', 'controls.nuclei': '顯示核數', 'controls.conditions': '環境',
+        'controls.source': '每核 λ', 'controls.nuclei': '顯示核數', 'controls.activity': '平均活度 A = λN',
+        'controls.conditions': '環境',
         'controls.note': '環境改變不會影響衰變機率。',
         'conditions.room': '室溫', 'conditions.hot': '加熱', 'conditions.cold': '冷卻', 'conditions.pressure': '高壓',
         'stats.title': 'GM 讀數', 'stats.latest': '最新', 'stats.mean': '平均', 'stats.readings': '紀錄',
         'dice.title': '骰子類比', 'dice.desc': '擲出 6 如一個核衰變——無法預測，機率已知為 1/6。',
         'dice.rolls': '擲次', 'dice.sixes': '六點', 'btn.roll': '擲 12 粒骰',
-        'legend.nucleus': '未衰變', 'legend.decay': '衰變閃光', 'legend.gm': 'GM 管', hint: '拖曳 • 滾輪 • 雙指縮放'
+        'legend.nucleus': '未衰變', 'legend.decay': '衰變閃光', 'legend.gm': 'GM 管', hint: '拖曳 • 滾輪 • 雙指縮放',
+        'unit.perMin': '/分鐘'
+      },
+      'zh-cn': {
+        'nav.back': '返回主题页', 'hero.tag': 'HKDSE 放射',
+        'hero.title': '3D 放射性衰变的随机本质',
+        'hero.subtitle': '个别核衰变无法预测，但可估计某时段内的衰变概率。',
+        'controls.title': '控制', 'btn.reset': '重置', 'btn.sample': '1 分钟读数', 'btn.auto': '自动', 'btn.stop': '停止',
+        'controls.source': '每核 λ', 'controls.nuclei': '显示核数', 'controls.activity': '平均活度 A = λN',
+        'controls.conditions': '环境',
+        'controls.note': '环境改变不会影响衰变概率。',
+        'conditions.room': '室温', 'conditions.hot': '加热', 'conditions.cold': '冷却', 'conditions.pressure': '高压',
+        'stats.title': 'GM 读数', 'stats.latest': '最新', 'stats.mean': '平均', 'stats.readings': '记录',
+        'dice.title': '骰子类比', 'dice.desc': '掷出 6 如一个核衰变——无法预测，概率已知为 1/6。',
+        'dice.rolls': '掷次', 'dice.sixes': '六点', 'btn.roll': '掷 12 粒骰',
+        'legend.nucleus': '未衰变', 'legend.decay': '衰变闪光', 'legend.gm': 'GM 管', hint: '拖曳 • 滚轮 • 双指缩放',
+        'unit.perMin': '/分钟'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
     let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : 'en');
     function t(k) { return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[k] : translations[currentLang]?.[k]) ?? translations.en?.[k] ?? k; }
 
     const readings = [];
+    let totalCount = 0, readingCount = 0;
     let diceRolls = 0, diceSixes = 0, autoTimer = null;
     const container = document.getElementById('three-container');
-    let scene, camera, renderer, nuclei = [], gmTube, flashes = [];
+    let scene, camera, renderer, nuclei = [], gmTube;
+    let nucleusGeo, nucleusMatShared;
     let camTheta = 0.45, camPhi = 1.05, camRadius = 16;
     const defaultCam = { theta: 0.45, phi: 1.05, radius: 16 };
     let isCameraDrag = false, startCamX, startCamY;
+    let lastTs = null, rafId = null, ambientAcc = 0;
+    const N_REF = 72;
 
-    function setLanguage(lang) {
-      currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
+    function setLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      else if (persist) localStorage.setItem('preferred_language', currentLang);
+      document.documentElement.lang = window.PhysicsI18n
+        ? PhysicsI18n.htmlLang(currentLang)
+        : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const k = el.getAttribute('data-i18n');
-        const _bundle = window.PhysicsI18n ? PhysicsI18n.resolve(translations, lang) : (translations[lang] || {});
-        if (_bundle[k]) el.textContent = _bundle[k];
+        const val = t(k);
+        if (val) el.textContent = val;
       });
       document.querySelectorAll('.lang-btn').forEach(btn => {
-        const a = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang); btn.classList.toggle('bg-blue-600', a); btn.classList.toggle('text-white', a); btn.classList.toggle('text-slate-600', !a);
+        const a = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
+        btn.classList.toggle('bg-blue-600', a); btn.classList.toggle('text-white', a); btn.classList.toggle('text-slate-600', !a);
       });
       document.getElementById('autoBtn').textContent = autoTimer ? t('btn.stop') : t('btn.auto');
+      updateActivityUI();
+    }
+
+    function lambdaPerNucleus() {
+      return (+document.getElementById('sourceSlider').value) / N_REF;
+    }
+    function meanActivity() {
+      const N = +document.getElementById('nucleiSlider').value;
+      return lambdaPerNucleus() * N;
+    }
+    function updateActivityUI() {
+      const unit = t('unit.perMin');
+      document.getElementById('sourceVal').textContent = lambdaPerNucleus().toFixed(2) + ' ' + unit;
+      document.getElementById('activityVal').textContent = meanActivity().toFixed(1) + ' ' + unit;
     }
 
     function poisson(lambda) {
-      let L = Math.exp(-lambda), k = 0, p = 1;
+      let L = Math.exp(-Math.max(0, lambda)), k = 0, p = 1;
       do { k++; p *= Math.random(); } while (p > L);
       return k - 1;
     }
 
+    function flashNucleus(n, duration) {
+      n.alive = false;
+      n.flashT = duration;
+      n.mesh.material.color.setHex(0xdc2626);
+      n.mesh.material.emissive.setHex(0xdc2626);
+      n.mesh.material.emissiveIntensity = 0.8;
+      n.mesh.scale.setScalar(1.35);
+    }
+
     function takeReading() {
-      const mean = +document.getElementById('sourceSlider').value;
+      const mean = meanActivity();
       const count = poisson(mean);
       readings.push(count);
-      if (readings.length > 12) readings.shift();
+      totalCount += count;
+      readingCount += 1;
       document.getElementById('latestCount').textContent = count;
-      document.getElementById('meanCount').textContent = (readings.reduce((a, b) => a + b, 0) / readings.length).toFixed(1);
-      document.getElementById('readingList').textContent = readings.join(', ');
-      // Visual: flash random nuclei
-      const flashesN = Math.min(count, 20);
+      document.getElementById('meanCount').textContent = (totalCount / readingCount).toFixed(1);
+      const recent = readings.slice(-12);
+      document.getElementById('readingList').textContent = recent.join(', ');
+      const flashesN = Math.min(count, nuclei.length);
+      const pool = nuclei.slice();
       for (let i = 0; i < flashesN; i++) {
-        const alive = nuclei.filter(n => n.alive);
-        if (!alive.length) break;
-        const n = alive[Math.floor(Math.random() * alive.length)];
-        n.alive = false;
-        n.mesh.material.color.setHex(0xdc2626);
-        n.mesh.material.emissive = new THREE.Color(0xdc2626);
-        n.mesh.material.emissiveIntensity = 0.8;
-        flashes.push({ mesh: n.mesh, age: 0 });
-        setTimeout(() => {
-          n.alive = true;
-          n.mesh.material.color.setHex(0x2563eb);
-          n.mesh.material.emissiveIntensity = 0;
-        }, 600);
+        if (!pool.length) break;
+        const idx = Math.floor(Math.random() * pool.length);
+        const n = pool.splice(idx, 1)[0];
+        flashNucleus(n, 0.6);
       }
     }
 
     function rebuildNuclei() {
-      nuclei.forEach(n => scene.remove(n.mesh));
+      if (!scene) return;
+      nuclei.forEach(n => {
+        scene.remove(n.mesh);
+        if (n.mesh.material && n.mesh.material !== nucleusMatShared) n.mesh.material.dispose();
+      });
       nuclei = [];
       const N = +document.getElementById('nucleiSlider').value;
-      const geo = new THREE.SphereGeometry(0.12, 10, 10);
+      if (!nucleusGeo) nucleusGeo = new THREE.SphereGeometry(0.12, 10, 10);
       for (let i = 0; i < N; i++) {
         const mat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 });
-        const mesh = new THREE.Mesh(geo, mat);
+        const mesh = new THREE.Mesh(nucleusGeo, mat);
         const cols = Math.ceil(Math.sqrt(N));
         const r = Math.floor(i / cols), c = i % cols;
         mesh.position.set((c - cols / 2) * 0.45, (r - cols / 2) * 0.45, (Math.random() - 0.5) * 0.8);
         scene.add(mesh);
-        nuclei.push({ mesh, alive: true });
+        nuclei.push({ mesh, alive: true, flashT: 0, sparkT: 0 });
       }
     }
 
     function updateCameraFromSpherical() {
+      if (!camera) return;
       camera.position.set(camRadius * Math.sin(camPhi) * Math.sin(camTheta), camRadius * Math.cos(camPhi), camRadius * Math.sin(camPhi) * Math.cos(camTheta));
       camera.lookAt(0, 0, 0);
     }
@@ -235,12 +292,18 @@
     }
 
     function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0xf1f5f9);
-      camera = new THREE.PerspectiveCamera(45, container.offsetWidth / container.offsetHeight, 0.1, 200);
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 200);
       renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(container.offsetWidth, container.offsetHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
       container.appendChild(renderer.domElement);
       scene.add(new THREE.AmbientLight(0xffffff, 0.7));
       const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(6, 10, 5); scene.add(sun);
@@ -252,36 +315,66 @@
       floor.rotation.x = -Math.PI / 2; floor.position.y = -3.8; scene.add(floor);
 
       rebuildNuclei();
-      setupCameraControls(); updateCameraFromSpherical(); animate();
+      setupCameraControls(); updateCameraFromSpherical();
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+      lastTs = null;
+      rafId = requestAnimationFrame(animate);
+      return true;
     }
 
-    let ambientAcc = 0;
-    function animate() {
-      requestAnimationFrame(animate);
-      ambientAcc += 1 / 60;
-      // Occasional ambient random decay sparkles (independent of conditions)
-      if (ambientAcc > 0.35) {
+    function animate(ts) {
+      rafId = requestAnimationFrame(animate);
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (!renderer) return;
+
+      ambientAcc += dt;
+      const sparkPeriod = Math.max(0.12, 8 / Math.max(4, meanActivity()));
+      if (ambientAcc > sparkPeriod) {
         ambientAcc = 0;
         const alive = nuclei.filter(n => n.alive);
-        if (alive.length && Math.random() < 0.35) {
+        if (alive.length && Math.random() < 0.55) {
           const n = alive[Math.floor(Math.random() * alive.length)];
+          n.sparkT = 0.2;
           n.mesh.scale.setScalar(1.4);
-          setTimeout(() => n.mesh.scale.setScalar(1), 200);
         }
       }
-      nuclei.forEach(n => { n.mesh.rotation.y += 0.01; });
-      gmTube.rotation.y += 0.002;
+      nuclei.forEach(n => {
+        if (n.flashT > 0) {
+          n.flashT -= dt;
+          if (n.flashT <= 0) {
+            n.alive = true;
+            n.flashT = 0;
+            n.mesh.material.color.setHex(0x2563eb);
+            n.mesh.material.emissiveIntensity = 0;
+            n.mesh.scale.setScalar(1);
+          }
+        } else if (n.sparkT > 0) {
+          n.sparkT -= dt;
+          if (n.sparkT <= 0) n.mesh.scale.setScalar(1);
+        }
+      });
       renderer.render(scene, camera);
     }
 
-    document.getElementById('sourceSlider').addEventListener('input', e => {
-      document.getElementById('sourceVal').textContent = e.target.value + ' /min';
-    });
+    function onResize() {
+      if (!camera || !renderer || !container) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
+    }
+
+    document.getElementById('sourceSlider').addEventListener('input', updateActivityUI);
     document.getElementById('nucleiSlider').addEventListener('input', e => {
       document.getElementById('nucleiVal').textContent = e.target.value;
+      updateActivityUI();
       rebuildNuclei();
     });
-    // Conditions do nothing to rate — teaching point
     document.getElementById('conditionSelect').addEventListener('change', () => {});
     document.getElementById('sampleBtn').addEventListener('click', takeReading);
     document.getElementById('autoBtn').addEventListener('click', () => {
@@ -298,7 +391,7 @@
     });
     document.getElementById('resetBtn').addEventListener('click', () => {
       if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
-      readings.length = 0; diceRolls = 0; diceSixes = 0;
+      readings.length = 0; totalCount = 0; readingCount = 0; diceRolls = 0; diceSixes = 0;
       document.getElementById('latestCount').textContent = '—';
       document.getElementById('meanCount').textContent = '—';
       document.getElementById('readingList').textContent = '—';
@@ -306,20 +399,21 @@
       document.getElementById('diceSixes').textContent = '0';
       document.getElementById('sourceSlider').value = 24;
       document.getElementById('nucleiSlider').value = 72;
-      document.getElementById('sourceVal').textContent = '24 /min';
       document.getElementById('nucleiVal').textContent = '72';
+      document.getElementById('conditionSelect').value = 'room';
       document.getElementById('autoBtn').textContent = t('btn.auto');
+      updateActivityUI();
       camTheta = defaultCam.theta; camPhi = defaultCam.phi; camRadius = defaultCam.radius; updateCameraFromSpherical();
+      lastTs = null;
       rebuildNuclei();
     });
-    window.addEventListener('resize', () => {
-      if (!camera) return;
-      camera.aspect = container.offsetWidth / container.offsetHeight;
-      camera.updateProjectionMatrix(); renderer.setSize(container.offsetWidth, container.offsetHeight);
-    });
+    window.addEventListener('resize', onResize);
 
-    setLanguage(currentLang);
-    initThree();
+    window.setLanguage = setLanguage;
+    setLanguage(currentLang, false);
+    updateActivityUI();
+    if (window.PhysicsGlOverlay && PhysicsGlOverlay.guard) PhysicsGlOverlay.guard(initThree);
+    else initThree();
   </script>
 
   <script src="practice_questions.js"></script>

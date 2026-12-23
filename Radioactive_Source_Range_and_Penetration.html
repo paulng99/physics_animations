@@ -15,8 +15,13 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
-    #three-container { width: 100%; height: 480px; cursor: grab; border-radius: 12px; overflow: hidden; background: #0f172a; }
+    #three-container {
+      width: 100%; height: 320px; cursor: grab; border-radius: 12px; overflow: hidden;
+      background: #0f172a; touch-action: none;
+    }
+    @media (min-width: 640px) { #three-container { height: 480px; } }
     #three-container:active { cursor: grabbing; }
+    input[type="range"] { min-height: 44px; }
   </style>
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 text-slate-800 antialiased">
@@ -24,8 +29,9 @@
     <div class="max-w-7xl mx-auto px-4 h-14 flex justify-between items-center">
       <a href="index.html" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-600"><span>←</span><span data-i18n="nav.back">Back</span></a>
       <div class="flex gap-2">
-        <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium hover:bg-blue-100" data-lang="zh-hk">繁</button>
         <button onclick="setLanguage('en')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" data-lang="en">EN</button>
+        <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium hover:bg-blue-100" data-lang="zh-hk">繁</button>
+        <button onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium hover:bg-blue-100" data-lang="zh-cn">简</button>
       </div>
     </div>
   </nav>
@@ -41,23 +47,23 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="flex justify-between items-center">
             <h2 class="font-semibold" data-i18n="controls.title">Controls</h2>
-            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:underline" data-i18n="btn.reset">Reset</button>
+            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:underline min-h-[44px]" data-i18n="btn.reset">Reset</button>
           </div>
-          <button id="toggleRunBtn" class="w-full px-4 py-2.5 rounded-xl bg-blue-600 text-white font-semibold" data-i18n="btn.pause">Pause</button>
+          <button id="toggleRunBtn" class="w-full px-4 py-2.5 rounded-xl bg-blue-600 text-white font-semibold min-h-[44px]" data-i18n="btn.pause">Pause</button>
 
           <label class="block text-sm font-medium text-slate-600" data-i18n="controls.type">Radiation Type</label>
-          <select id="radiationType" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-            <option value="alpha">Alpha (α)</option>
-            <option value="beta">Beta (β)</option>
-            <option value="gamma">Gamma (γ)</option>
+          <select id="radiationType" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm min-h-[44px]">
+            <option value="alpha" data-i18n="opt.alpha">Alpha (α)</option>
+            <option value="beta" data-i18n="opt.beta">Beta (β)</option>
+            <option value="gamma" data-i18n="opt.gamma">Gamma (γ)</option>
           </select>
 
           <label class="block text-sm font-medium text-slate-600" data-i18n="controls.absorber">Absorber</label>
-          <select id="absorberType" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-            <option value="none">None (Air only)</option>
-            <option value="paper">Paper</option>
-            <option value="aluminium">Aluminium</option>
-            <option value="lead">Lead</option>
+          <select id="absorberType" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm min-h-[44px]">
+            <option value="none" data-i18n="opt.none">None (Air only)</option>
+            <option value="paper" data-i18n="opt.paper">Paper</option>
+            <option value="aluminium" data-i18n="opt.aluminium">Aluminium</option>
+            <option value="lead" data-i18n="opt.lead">Lead</option>
           </select>
 
           <div>
@@ -92,7 +98,7 @@
             <span class="bg-black/50 text-amber-300 px-3 py-1 rounded-full text-[10px] font-bold" data-i18n="legend.gamma">γ</span>
             <span class="bg-black/50 text-slate-300 px-3 py-1 rounded-full text-[10px] font-bold" data-i18n="legend.absorber">Absorber</span>
           </div>
-          <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint">Drag • Wheel • Pinch</div>
+          <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none hidden sm:block" data-i18n="hint">Drag • Wheel • Pinch</div>
         </div>
       </section>
     </div>
@@ -119,6 +125,8 @@
         'controls.title': 'Controls', 'btn.reset': 'Reset', 'btn.pause': 'Pause', 'btn.resume': 'Resume',
         'controls.type': 'Radiation Type', 'controls.absorber': 'Absorber', 'controls.thickness': 'Thickness',
         'controls.distance': 'Distance', 'controls.activity': 'Activity',
+        'opt.alpha': 'Alpha (α)', 'opt.beta': 'Beta (β)', 'opt.gamma': 'Gamma (γ)',
+        'opt.none': 'None (Air only)', 'opt.paper': 'Paper', 'opt.aluminium': 'Aluminium', 'opt.lead': 'Lead',
         'stats.title': 'Detector Readings', 'stats.transmission': 'Transmission', 'stats.expected': 'Expected',
         'stats.measured': 'Measured', 'stats.verdictLabel': 'Penetration',
         'legend.alpha': 'α', 'legend.beta': 'β', 'legend.gamma': 'γ', 'legend.absorber': 'Absorber',
@@ -132,55 +140,87 @@
         'controls.title': '控制', 'btn.reset': '重設', 'btn.pause': '暫停', 'btn.resume': '繼續',
         'controls.type': '輻射種類', 'controls.absorber': '吸收體', 'controls.thickness': '厚度',
         'controls.distance': '距離', 'controls.activity': '活度',
+        'opt.alpha': 'α 粒子', 'opt.beta': 'β 粒子', 'opt.gamma': 'γ 射線',
+        'opt.none': '無（只有空氣）', 'opt.paper': '紙', 'opt.aluminium': '鋁', 'opt.lead': '鉛',
         'stats.title': '探測器讀數', 'stats.transmission': '透射率', 'stats.expected': '預期',
         'stats.measured': '量度', 'stats.verdictLabel': '穿透程度',
         'legend.alpha': 'α', 'legend.beta': 'β', 'legend.gamma': 'γ', 'legend.absorber': '吸收體',
         hint: '拖曳 • 滾輪 • 雙指縮放', 'info.title': 'HKDSE 摘要', 'info.formulaTitle': '模型',
         'info.p1': 'α：空氣中短射程，紙可阻隔。β：鋁片。γ：厚鉛。',
         'verdict.low': '低', 'verdict.medium': '中', 'verdict.high': '高'
+      },
+      'zh-cn': {
+        'nav.back': '返回', title: '3D 放射源：射程与穿透',
+        subtitle: 'HKDSE：α、β、γ 在空气与吸收体中的三维模拟。',
+        'controls.title': '控制', 'btn.reset': '重置', 'btn.pause': '暂停', 'btn.resume': '继续',
+        'controls.type': '辐射种类', 'controls.absorber': '吸收体', 'controls.thickness': '厚度',
+        'controls.distance': '距离', 'controls.activity': '活度',
+        'opt.alpha': 'α 粒子', 'opt.beta': 'β 粒子', 'opt.gamma': 'γ 射线',
+        'opt.none': '无（只有空气）', 'opt.paper': '纸', 'opt.aluminium': '铝', 'opt.lead': '铅',
+        'stats.title': '探测器读数', 'stats.transmission': '透射率', 'stats.expected': '预期',
+        'stats.measured': '测量', 'stats.verdictLabel': '穿透程度',
+        'legend.alpha': 'α', 'legend.beta': 'β', 'legend.gamma': 'γ', 'legend.absorber': '吸收体',
+        hint: '拖曳 • 滚轮 • 双指缩放', 'info.title': 'HKDSE 摘要', 'info.formulaTitle': '模型',
+        'info.p1': 'α：空气中短射程，纸可阻隔。β：铝片。γ：厚铅。',
+        'verdict.low': '低', 'verdict.medium': '中', 'verdict.high': '高'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
     let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : 'en');
     function t(k) { return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[k] : translations[currentLang]?.[k]) ?? translations.en?.[k] ?? k; }
 
     const container = document.getElementById('three-container');
     let scene, camera, renderer, sourceMesh, detectorMesh, absorberMesh, particles = [];
-    let running = true, measuredRate = 0, noiseTimer = 0;
+    let running = true, measuredRate = 0, countAcc = 0, windowHits = 0;
     let camTheta = 0.5, camPhi = 1.15, camRadius = 18;
     const defaultCam = { theta: 0.5, phi: 1.15, radius: 18 };
     let isCameraDrag = false, startCamX, startCamY;
+    let lastTs = null, rafId = null, spawnAcc = 0;
+    const particlePools = { alpha: [], beta: [], gamma: [] };
+    const particleGeos = {};
+    const particleMats = {};
+    const SOURCE_X = -5;
+    const ALPHA_RANGE_CM = 6;
+    const BETA_AIR_RANGE_CM = 80;
 
-    function setLanguage(lang) {
-      currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
+    function setLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      else if (persist) localStorage.setItem('preferred_language', currentLang);
+      document.documentElement.lang = window.PhysicsI18n
+        ? PhysicsI18n.htmlLang(currentLang)
+        : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const k = el.getAttribute('data-i18n');
-        const _bundle = window.PhysicsI18n ? PhysicsI18n.resolve(translations, lang) : (translations[lang] || {});
-        if (_bundle[k]) el.textContent = _bundle[k];
+        const val = t(k);
+        if (val) el.textContent = val;
       });
       document.querySelectorAll('.lang-btn').forEach(btn => {
-        const a = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang); btn.classList.toggle('bg-blue-600', a); btn.classList.toggle('text-white', a);
+        const a = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
+        btn.classList.toggle('bg-blue-600', a); btn.classList.toggle('text-white', a);
       });
+      document.getElementById('toggleRunBtn').textContent = running ? t('btn.pause') : t('btn.resume');
       updateReadings();
       if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
     }
 
     function getAirTransmission(type, d) {
-      if (type === 'alpha') return d >= 6 ? 0 : Math.max(0, 1 - d / 6);
-      if (type === 'beta') return Math.exp(-0.005 * d);
+      if (type === 'alpha') return d >= ALPHA_RANGE_CM ? 0 : Math.max(0, 1 - d / ALPHA_RANGE_CM);
+      if (type === 'beta') return Math.max(0, 1 - d / BETA_AIR_RANGE_CM) * Math.exp(-0.004 * d);
       return Math.exp(-0.0008 * d);
     }
     function getAbsorberTransmission(type, material, x) {
-      if (material === 'none') return 1;
+      if (material === 'none' || x <= 0) return 1;
       if (type === 'alpha') {
         if (material === 'paper') return x >= 0.08 ? 0 : Math.max(0, 1 - x / 0.08);
         return x >= 0.01 ? 0 : 1;
       }
       if (type === 'beta') {
-        const mu = { paper: 0.04, aluminium: 0.35, lead: 0.95 };
-        return Math.exp(-(mu[material] || 0) * x);
+        if (material === 'paper') return Math.exp(-0.08 * x);
+        if (material === 'aluminium') return x >= 4.5 ? 0 : Math.max(0, 1 - x / 4.5);
+        if (material === 'lead') return x >= 1.2 ? 0 : Math.max(0, 1 - x / 1.2);
       }
-      const mu = { paper: 0.006, aluminium: 0.06, lead: 0.22 };
+      const mu = { paper: 0.004, aluminium: 0.015, lead: 0.12 };
       return Math.exp(-(mu[material] || 0) * x);
     }
     function computeTransmission() {
@@ -194,6 +234,15 @@
       const base = +document.getElementById('activitySlider').value;
       const d = +document.getElementById('distanceSlider').value;
       return 25 + base * Math.pow(5 / d, 2) * computeTransmission();
+    }
+
+    function detectorXForDistance(d) {
+      return -3.2 + (d / 20) * 9.2;
+    }
+    function worldPerCm() {
+      const d = +document.getElementById('distanceSlider').value;
+      const span = Math.max(0.4, detectorMesh.position.x - (sourceMesh.position.x + 0.45));
+      return span / Math.max(0.5, d);
     }
 
     function updateReadings() {
@@ -216,15 +265,19 @@
       const d = +document.getElementById('distanceSlider').value;
       const x = +document.getElementById('thicknessSlider').value;
       const mat = document.getElementById('absorberType').value;
-      detectorMesh.position.x = -4 + (d / 20) * 12;
+      sourceMesh.position.x = SOURCE_X;
+      detectorMesh.position.x = detectorXForDistance(d);
       absorberMesh.visible = mat !== 'none';
-      absorberMesh.scale.x = Math.max(0.08, x / 10);
-      absorberMesh.position.x = (sourceMesh.position.x + detectorMesh.position.x) / 2;
+      const gap = Math.max(0.35, detectorMesh.position.x - sourceMesh.position.x - 1.1);
+      const visual = Math.min(Math.max(0.06, x / 12), gap * 0.45);
+      absorberMesh.scale.x = visual / 0.4;
+      absorberMesh.position.x = (sourceMesh.position.x + 0.5 + detectorMesh.position.x - 0.3) / 2;
       const colors = { none: 0x64748b, paper: 0xf1f5f9, aluminium: 0xcbd5e1, lead: 0x475569 };
       absorberMesh.material.color.setHex(colors[mat] || 0x64748b);
     }
 
     function updateCameraFromSpherical() {
+      if (!camera) return;
       camera.position.set(camRadius * Math.sin(camPhi) * Math.sin(camTheta), camRadius * Math.cos(camPhi), camRadius * Math.sin(camPhi) * Math.cos(camTheta));
       camera.lookAt(0, 0, 0);
     }
@@ -258,19 +311,52 @@
       container.addEventListener('touchend', () => { ltx = lty = ltd = null; });
     }
 
+    function takeParticle(type) {
+      const pool = particlePools[type];
+      const mesh = pool.pop() || new THREE.Mesh(particleGeos[type], particleMats[type]);
+      mesh.visible = true;
+      scene.add(mesh);
+      return mesh;
+    }
+    function recycleParticle(p) {
+      scene.remove(p.mesh);
+      p.mesh.visible = false;
+      particlePools[p.type].push(p.mesh);
+    }
+
+    function poisson(lambda) {
+      const L = Math.exp(-Math.max(0, lambda));
+      let k = 0, p = 1;
+      do { k++; p *= Math.random(); } while (p > L);
+      return k - 1;
+    }
+
     function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0f172a);
-      camera = new THREE.PerspectiveCamera(45, container.offsetWidth / container.offsetHeight, 0.1, 200);
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 200);
       renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(container.offsetWidth, container.offsetHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
       container.appendChild(renderer.domElement);
       scene.add(new THREE.AmbientLight(0xffffff, 0.5));
       const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(5, 10, 6); scene.add(sun);
 
+      particleGeos.alpha = new THREE.SphereGeometry(0.1, 6, 6);
+      particleGeos.beta = new THREE.SphereGeometry(0.08, 6, 6);
+      particleGeos.gamma = new THREE.SphereGeometry(0.06, 6, 6);
+      particleMats.alpha = new THREE.MeshBasicMaterial({ color: COLORS.alpha });
+      particleMats.beta = new THREE.MeshBasicMaterial({ color: COLORS.beta });
+      particleMats.gamma = new THREE.MeshBasicMaterial({ color: COLORS.gamma });
+
       sourceMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.8, 16), new THREE.MeshStandardMaterial({ color: 0x1e40af, metalness: 0.5 }));
-      sourceMesh.rotation.z = Math.PI / 2; sourceMesh.position.set(-4, 0, 0); scene.add(sourceMesh);
+      sourceMesh.rotation.z = Math.PI / 2; sourceMesh.position.set(SOURCE_X, 0, 0); scene.add(sourceMesh);
 
       detectorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.8, 1.8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4 }));
       detectorMesh.position.set(4, 0, 0); scene.add(detectorMesh);
@@ -278,61 +364,110 @@
       absorberMesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.4, 2.4), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.7 }));
       scene.add(absorberMesh);
 
-      const table = new THREE.Mesh(new THREE.BoxGeometry(14, 0.15, 4), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      const table = new THREE.Mesh(new THREE.BoxGeometry(16, 0.15, 4), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
       table.position.y = -1.5; scene.add(table);
 
-      setupCameraControls(); updateCameraFromSpherical(); layoutScene(); animate();
+      setupCameraControls(); updateCameraFromSpherical(); layoutScene();
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+      lastTs = null;
+      rafId = requestAnimationFrame(animate);
+      return true;
     }
 
-    let spawnAcc = 0, hitAcc = 0, hitCount = 0;
-    function animate() {
-      requestAnimationFrame(animate);
+    function animate(ts) {
+      rafId = requestAnimationFrame(animate);
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
+      if (!renderer || !sourceMesh) return;
+
       const type = document.getElementById('radiationType').value;
-      const tr = computeTransmission();
-      const exp = computeExpectedRate();
-      noiseTimer += 1 / 60;
+      const mat = document.getElementById('absorberType').value;
+      const thickness = +document.getElementById('thicknessSlider').value;
+      const activity = +document.getElementById('activitySlider').value;
+      const tAbs = getAbsorberTransmission(type, mat, thickness);
+      const wpc = worldPerCm();
+      const spawnX = sourceMesh.position.x + 0.5;
+      const detCut = detectorMesh.position.x - 0.28;
 
       if (running) {
-        spawnAcc += (exp / 80) * (1 / 60);
+        spawnAcc += (activity / 70) * dt;
         while (spawnAcc >= 1) {
           spawnAcc -= 1;
-          const col = COLORS[type];
-          const mesh = new THREE.Mesh(new THREE.SphereGeometry(type === 'gamma' ? 0.06 : 0.1, 6, 6), new THREE.MeshBasicMaterial({ color: col }));
-          mesh.position.set(sourceMesh.position.x + 0.5, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6);
-          scene.add(mesh);
-          const speed = type === 'alpha' ? 0.08 : type === 'beta' ? 0.12 : 0.16;
-          particles.push({ mesh, vel: new THREE.Vector3(speed, (Math.random() - 0.5) * 0.01, (Math.random() - 0.5) * 0.01), absorbed: false });
+          const mesh = takeParticle(type);
+          mesh.position.set(spawnX, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6);
+          const speed = type === 'alpha' ? 4.6 : type === 'beta' ? 6.8 : 9.2;
+          particles.push({
+            mesh, type,
+            vel: new THREE.Vector3(speed, (Math.random() - 0.5) * 0.35, (Math.random() - 0.5) * 0.35),
+            absorbed: false,
+            airStopped: false,
+            travelledCm: 0
+          });
         }
-      }
 
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.mesh.position.add(p.vel);
-        // Absorber check
-        if (!p.absorbed && absorberMesh.visible && Math.abs(p.mesh.position.x - absorberMesh.position.x) < absorberMesh.scale.x * 0.25) {
-          if (Math.random() > tr) {
-            scene.remove(p.mesh); particles.splice(i, 1); continue;
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          const prevX = p.mesh.position.x;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          const currX = p.mesh.position.x;
+          p.travelledCm += Math.max(0, currX - prevX) / wpc;
+
+          if (p.type === 'alpha' && p.travelledCm >= ALPHA_RANGE_CM) {
+            recycleParticle(p); particles.splice(i, 1); continue;
           }
-          p.absorbed = true; // survived once
-        }
-        if (p.mesh.position.x >= detectorMesh.position.x - 0.3) {
-          hitCount++; scene.remove(p.mesh); particles.splice(i, 1); continue;
-        }
-        if (p.mesh.position.x > 10) { scene.remove(p.mesh); particles.splice(i, 1); }
-      }
+          if (p.type === 'beta') {
+            const remain = Math.max(0, 1 - p.travelledCm / BETA_AIR_RANGE_CM);
+            if (Math.random() > remain && p.travelledCm > 0.4 && Math.random() < 0.08) {
+              recycleParticle(p); particles.splice(i, 1); continue;
+            }
+          }
 
-      if (noiseTimer >= 0.5) {
-        measuredRate = exp * (0.92 + Math.random() * 0.16);
-        document.getElementById('measuredVal').textContent = measuredRate.toFixed(0) + ' cps';
-        noiseTimer = 0;
+          if (!p.absorbed && absorberMesh.visible) {
+            const absX = absorberMesh.position.x;
+            if (prevX < absX && currX >= absX) {
+              if (Math.random() > tAbs) {
+                recycleParticle(p); particles.splice(i, 1); continue;
+              }
+              p.absorbed = true;
+            }
+          }
+          if (currX >= detCut) {
+            windowHits++;
+            recycleParticle(p); particles.splice(i, 1); continue;
+          }
+          if (currX > 12) { recycleParticle(p); particles.splice(i, 1); }
+        }
+
+        countAcc += dt;
+        if (countAcc >= 0.5) {
+          const expectedWindow = computeExpectedRate() * countAcc;
+          const sampled = poisson(expectedWindow);
+          measuredRate = sampled / countAcc;
+          document.getElementById('measuredVal').textContent = measuredRate.toFixed(0) + ' cps';
+          countAcc = 0;
+          windowHits = 0;
+        }
       }
       renderer.render(scene, camera);
+    }
+
+    function onResize() {
+      if (!camera || !renderer || !container) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
     }
 
     ['radiationType', 'absorberType'].forEach(id => document.getElementById(id).addEventListener('change', updateReadings));
     ['thicknessSlider', 'distanceSlider', 'activitySlider'].forEach(id => document.getElementById(id).addEventListener('input', updateReadings));
     document.getElementById('toggleRunBtn').addEventListener('click', () => {
       running = !running;
+      lastTs = null;
       document.getElementById('toggleRunBtn').textContent = running ? t('btn.pause') : t('btn.resume');
     });
     document.getElementById('resetBtn').addEventListener('click', () => {
@@ -341,20 +476,19 @@
       document.getElementById('thicknessSlider').value = 1;
       document.getElementById('distanceSlider').value = 5;
       document.getElementById('activitySlider').value = 1200;
-      particles.forEach(p => scene.remove(p.mesh)); particles = [];
-      running = true; document.getElementById('toggleRunBtn').textContent = t('btn.pause');
+      particles.forEach(recycleParticle); particles = [];
+      running = true; lastTs = null; spawnAcc = 0; countAcc = 0; windowHits = 0; measuredRate = 0;
+      document.getElementById('toggleRunBtn').textContent = t('btn.pause');
       camTheta = defaultCam.theta; camPhi = defaultCam.phi; camRadius = defaultCam.radius; updateCameraFromSpherical();
       updateReadings();
     });
-    window.addEventListener('resize', () => {
-      if (!camera) return;
-      camera.aspect = container.offsetWidth / container.offsetHeight;
-      camera.updateProjectionMatrix(); renderer.setSize(container.offsetWidth, container.offsetHeight);
-    });
+    window.addEventListener('resize', onResize);
 
-    setLanguage(currentLang);
+    window.setLanguage = setLanguage;
+    setLanguage(currentLang, false);
     updateReadings();
-    initThree();
+    if (window.PhysicsGlOverlay && PhysicsGlOverlay.guard) PhysicsGlOverlay.guard(initThree);
+    else initThree();
   </script>
 
   <script src="practice_questions.js"></script>
