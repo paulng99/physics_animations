@@ -26,11 +26,13 @@
 
         #three-container {
             width: 100%;
-            height: 500px;
+            height: min(62vh, 500px);
+            min-height: 320px;
             background: #e5e5e5;
             cursor: move;
             border-radius: 12px;
             overflow: hidden;
+            touch-action: none;
         }
 
         .chart-container {
@@ -111,7 +113,10 @@
                     <div>
                         <div class="flex justify-between items-center mb-4">
                             <h3 class="font-bold text-neutral-800" data-i18n="controls.title">實驗變數控制</h3>
-                            <button id="reset-sim" class="text-xs text-blue-600 font-bold hover:underline" data-i18n="controls.reset">重設</button>
+                            <div class="flex gap-2">
+                                <button id="pause-sim" class="text-xs text-slate-600 font-bold hover:underline" data-i18n="controls.pause">暫停</button>
+                                <button id="reset-sim" class="text-xs text-blue-600 font-bold hover:underline" data-i18n="controls.reset">重設</button>
+                            </div>
                         </div>
 
                         <!-- 電流滑桿 -->
@@ -185,6 +190,10 @@
                             <div class="w-3 h-1 bg-amber-600"></div>
                             <span class="text-[10px] font-bold text-neutral-500 uppercase" data-i18n="legend.field">磁場 (B)</span>
                         </div>
+                        <div class="flex items-center space-x-1">
+                            <div class="w-3 h-1 bg-red-600"></div>
+                            <span class="text-[10px] font-bold text-red-600 uppercase" data-i18n="legend.force">Force (F)</span>
+                        </div>
                     </div>
                     <div class="text-[10px] font-bold text-neutral-400 uppercase" data-i18n="legend.hint">拖曳旋轉 • 滾輪縮放</div>
                 </div>
@@ -210,8 +219,14 @@
             fieldStrength: 2.5,
             length: 1.0,
             forceLen: 0,
+            riderV: 0,
+            lastForceDir: 1,
             userInteracted: false
         };
+        let lastTs = null;
+        let paused = false;
+        let chartTick = 0;
+        const MAGNET_GAP = 2.75;
         const defaults = { current: 0, polesFlipped: false, riderX: 0 };
 
         // --- THREE.JS 初始化 ---
@@ -229,6 +244,7 @@
             camera.lookAt(0, 0, 0);
 
             renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
             renderer.setSize(container.offsetWidth, container.offsetHeight);
             renderer.shadowMap.enabled = true;
             container.appendChild(renderer.domElement);
@@ -327,7 +343,7 @@
             riderContainer.add(currentParticles);
 
             setupCameraControls();
-            animate();
+            requestAnimationFrame(animate);
         }
 
         function updateCameraFromSpherical() {
@@ -468,71 +484,87 @@
             updateChart();
         }
 
-        function animate() {
+        function damp(current, target, lambda, dt) {
+            return current + (target - current) * (1 - Math.exp(-lambda * dt));
+        }
+
+        function animate(ts) {
             requestAnimationFrame(animate);
+            if (lastTs === null) lastTs = ts;
+            const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+            lastTs = ts;
 
-            // Subtle idle demo: slowly ramp current until user interacts
-            if (!state.userInteracted) {
-                const demoI = Math.sin(Date.now() * 0.0004) * 4;
-                if (Math.abs(state.current - demoI) > 0.05) {
-                    state.current += (demoI - state.current) * 0.08;
-                    slider.value = state.current;
-                    display.textContent = `${state.current.toFixed(1)} A`;
-                    updateSimulationState();
+            if (!paused) {
+                // Subtle idle demo: slowly ramp current until user interacts
+                if (!state.userInteracted) {
+                    const demoI = Math.sin(performance.now() * 0.0004) * 4;
+                    if (Math.abs(state.current - demoI) > 0.05) {
+                        state.current = damp(state.current, demoI, 5, dt);
+                        slider.value = state.current;
+                        display.textContent = `${state.current.toFixed(1)} A`;
+                        updateSimulationState();
+                        chartTick += dt;
+                        if (chartTick > 0.12) {
+                            updateChart();
+                            chartTick = 0;
+                        }
+                    }
+                    camTheta += 0.09 * dt;
+                    updateCameraFromSpherical();
                 }
-                camTheta += 0.0015;
-                updateCameraFromSpherical();
-            }
 
-            // 位移運動
-            const fieldDir = state.polesFlipped ? 1 : -1;
-            const targetX = state.current * -fieldDir * 0.7;
-            state.riderX += (targetX - state.riderX) * 0.08;
-            rider.position.x = state.riderX;
+                const fieldDir = state.polesFlipped ? 1 : -1;
+                const forceSign = (state.current > 0 ? 1 : state.current < 0 ? -1 : 0) * -fieldDir;
+                if (forceSign !== 0) state.lastForceDir = forceSign;
+                const insideGap = Math.abs(state.riderX) <= MAGNET_GAP;
+                const accel = insideGap ? forceSign * Math.abs(state.current) * state.fieldStrength * 0.18 : 0;
+                state.riderV += accel * dt;
+                state.riderV *= Math.exp(-3.2 * dt);
+                state.riderX += state.riderV * dt;
+                if (state.riderX > MAGNET_GAP) { state.riderX = MAGNET_GAP; state.riderV = 0; }
+                if (state.riderX < -MAGNET_GAP) { state.riderX = -MAGNET_GAP; state.riderV = 0; }
+                rider.position.x = state.riderX;
 
-            // Force arrow lerp
-            const forceDir = (state.current > 0 ? 1 : state.current < 0 ? -1 : 0) * -fieldDir;
-            const targetLen = Math.abs(state.current) > 0.15 ? Math.min(4, Math.abs(state.current) * 0.35) : 0;
-            state.forceLen += (targetLen - state.forceLen) * 0.08;
-            if (state.forceLen > 0.05) {
-                forceArrow.visible = true;
-                forceArrow.setDirection(new THREE.Vector3(forceDir || 1, 0, 0));
-                forceArrow.setLength(state.forceLen, 0.45, 0.28);
-                forceArrow.position.set(state.riderX, 0.9, 0);
-            } else {
-                forceArrow.visible = false;
-            }
+                const targetLen = Math.abs(state.current) > 0.15 ? Math.min(4, Math.abs(state.current) * 0.35) : 0;
+                state.forceLen = damp(state.forceLen, targetLen, 8, dt);
+                if (state.forceLen > 0.05) {
+                    forceArrow.visible = true;
+                    forceArrow.setDirection(new THREE.Vector3(state.lastForceDir, 0, 0));
+                    forceArrow.setLength(state.forceLen, 0.45, 0.28);
+                    forceArrow.position.set(state.riderX, 0.9, 0);
+                } else {
+                    forceArrow.visible = false;
+                }
 
-            // 電流箭頭動畫 + particles
-            if (Math.abs(state.current) < 0.1) {
-                currentArrowsGroup.visible = false;
-                currentParticles.visible = false;
-            } else {
-                currentArrowsGroup.visible = true;
-                currentParticles.visible = true;
-                const flowDir = state.current > 0 ? 1 : -1;
-                const speed = 0.02 * (Math.abs(state.current) / 3) * flowDir;
-                currentArrowsGroup.children.forEach((arrow) => {
-                    arrow.rotation.x = flowDir > 0 ? Math.PI / 2 : -Math.PI / 2;
-                    arrow.position.z += speed;
-                    if (arrow.position.z > 3.6) arrow.position.z = -3.6;
-                    if (arrow.position.z < -3.6) arrow.position.z = 3.6;
+                if (Math.abs(state.current) < 0.1) {
+                    currentArrowsGroup.visible = false;
+                    currentParticles.visible = false;
+                } else {
+                    currentArrowsGroup.visible = true;
+                    currentParticles.visible = true;
+                    const flowDir = state.current > 0 ? 1 : -1;
+                    const speed = 1.2 * (Math.abs(state.current) / 3) * flowDir * dt;
+                    currentArrowsGroup.children.forEach((arrow) => {
+                        arrow.rotation.x = flowDir > 0 ? Math.PI / 2 : -Math.PI / 2;
+                        arrow.position.z += speed;
+                        if (arrow.position.z > 3.6) arrow.position.z = -3.6;
+                        if (arrow.position.z < -3.6) arrow.position.z = 3.6;
+                    });
+                    currentParticles.children.forEach((p) => {
+                        p.userData.z += speed * 1.4;
+                        if (p.userData.z > 3.4) p.userData.z = -3.4;
+                        if (p.userData.z < -3.4) p.userData.z = 3.4;
+                        p.position.z = p.userData.z;
+                    });
+                }
+
+                fieldArrowsGroup.children.forEach((arrow, i) => {
+                    const s = 0.92 + 0.08 * Math.sin(performance.now() * 0.003 + i * 0.4);
+                    arrow.scale.setScalar(s);
                 });
-                currentParticles.children.forEach((p) => {
-                    p.userData.z += speed * 1.4;
-                    if (p.userData.z > 3.4) p.userData.z = -3.4;
-                    if (p.userData.z < -3.4) p.userData.z = 3.4;
-                    p.position.z = p.userData.z;
-                });
             }
 
-            // Subtle B-field arrow pulse
-            fieldArrowsGroup.children.forEach((arrow, i) => {
-                const s = 0.92 + 0.08 * Math.sin(Date.now() * 0.003 + i * 0.4);
-                arrow.scale.setScalar(s);
-            });
-
-            renderer.render(scene, camera);
+            if (renderer && scene && camera) renderer.render(scene, camera);
         }
 
         // --- 圖表系統 ---
@@ -542,7 +574,7 @@
             data: {
                 labels: Array.from({length: 41}, (_, i) => (i - 20) / 2),
                 datasets: [{
-                    label: '受力 F (相對單位)',
+                    label: 'Force F (relative units)',
                     data: Array.from({length: 41}, (_, i) => ((i - 20) / 2) * state.fieldStrength),
                     borderColor: '#dc2626', // Red-600
                     backgroundColor: 'rgba(220, 38, 38, 0.1)',
@@ -550,7 +582,7 @@
                     tension: 0,
                     pointRadius: 0
                 }, {
-                    label: '當前點',
+                    label: 'Current point',
                     data: [{x: 0, y: 0}],
                     backgroundColor: '#16a34a', // Green-600
                     pointRadius: 9,
@@ -561,8 +593,8 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {
-                    x: { type: 'linear', title: { display: true, text: '電流 I (A)' }, min: -10, max: 10 },
-                    y: { title: { display: true, text: '受力 F' }, min: -30, max: 30 }
+                    x: { type: 'linear', title: { display: true, text: 'Current I (A)' }, min: -10, max: 10 },
+                    y: { title: { display: true, text: 'Force F' }, min: -30, max: 30 }
                 }
             }
         });
@@ -580,6 +612,7 @@
         // Camera controls are in setupCameraControls()
 
         window.addEventListener('resize', () => {
+            if (!camera || !renderer || !container.offsetHeight) return;
             camera.aspect = container.offsetWidth / container.offsetHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(container.offsetWidth, container.offsetHeight);
@@ -593,9 +626,17 @@
             updateSimulationState();
         }
 
-        window.onload = initThree;
+        window.onload = () => { if (typeof THREE !== 'undefined') initThree(); };
+        document.getElementById('pause-sim').onclick = () => {
+            paused = !paused;
+            lastTs = null;
+            document.getElementById('pause-sim').textContent = t(paused ? 'controls.resume' : 'controls.pause');
+        };
         document.getElementById('reset-sim').onclick = () => {
             state.userInteracted = true;
+            paused = false;
+            lastTs = null;
+            document.getElementById('pause-sim').textContent = t('controls.pause');
             setCurrent(0);
             if (state.polesFlipped) document.getElementById('flip-magnets').click();
             camTheta = defaultCam.theta;
@@ -603,7 +644,9 @@
             camRadius = defaultCam.radius;
             updateCameraFromSpherical();
             state.riderX = 0;
+            state.riderV = 0;
             state.forceLen = 0;
+            if (rider) rider.position.x = 0;
         };
         document.getElementById('preset-rev').onclick = () => setCurrent(-5);
         document.getElementById('preset-off').onclick = () => setCurrent(0);
@@ -616,9 +659,11 @@
             en: {
                 'nav.subtitle': 'Motor Effect Interactive Lab',
                 'page.title': 'Interactive 3D Motor Effect (with Magnetic Field Direction)',
-                'page.description': 'Observe the interaction between magnetic field and current-carrying conductor. Now you can clearly see the <strong>blue magnetic field arrows (B)</strong> and <strong>yellow current arrows (I)</strong>. According to Fleming\'s left-hand rule, the perpendicular plane of both determines the direction of force (F) on the conductor.',
+                'page.description': 'Observe the interaction between magnetic field and current-carrying conductor. Now you can clearly see the <strong>amber magnetic field arrows (B)</strong> and <strong>green current arrows (I)</strong>. According to Fleming\'s left-hand rule, the perpendicular plane of both determines the direction of force (F) on the conductor.',
                 'controls.title': 'Experiment Variable Control',
                 'controls.reset': 'Reset',
+                'controls.pause': 'Pause',
+                'controls.resume': 'Resume',
                 'controls.current': 'Current (I)',
                 'controls.reverse': 'Reverse (-10A)',
                 'controls.off': 'Off (0A)',
@@ -649,15 +694,22 @@
                 'legend.south': 'South Pole (S)',
                 'legend.current': 'Current (I)',
                 'legend.field': 'Magnetic Field (B)',
+                'legend.force': 'Force (F)',
                 'legend.hint': 'Drag to Rotate • Scroll to Zoom',
+                'chart.force': 'Force F (relative units)',
+                'chart.now': 'Current point',
+                'chart.x': 'Current I (A)',
+                'chart.y': 'Force F',
                 'chart.title': 'Experimental Data Observation'
             },
             zh: {
                 'nav.subtitle': '馬達效應互動實驗室',
                 'page.title': '互動式 3D 馬達效應 (含磁場方向)',
-                'page.description': '觀察磁場與載流導體之間的相互作用。現在你可以清楚看到<strong>藍色磁場箭頭（B）</strong>與<strong>黃色電流箭頭（I）</strong>。根據佛萊明左手定則，兩者垂直的平面將決定導體受力（F）的方向。',
+                'page.description': '觀察磁場與載流導體之間的相互作用。現在你可以清楚看到<strong>琥珀色磁場箭頭（B）</strong>與<strong>綠色電流箭頭（I）</strong>。根據佛萊明左手定則，兩者垂直的平面將決定導體受力（F）的方向。',
                 'controls.title': '實驗變數控制',
                 'controls.reset': '重設',
+                'controls.pause': '暫停',
+                'controls.resume': '繼續',
                 'controls.current': '電流 (I)',
                 'controls.reverse': '反向 (-10A)',
                 'controls.off': '關閉 (0A)',
@@ -688,15 +740,22 @@
                 'legend.south': '南極 (S)',
                 'legend.current': '電流 (I)',
                 'legend.field': '磁場 (B)',
+                'legend.force': '受力 (F)',
                 'legend.hint': '拖曳旋轉 • 滾輪縮放',
-                'chart.title': '實驗數據觀測'
+                'chart.title': '實驗數據觀測',
+                'chart.force': '受力 F (相對單位)',
+                'chart.now': '當前點',
+                'chart.x': '電流 I (A)',
+                'chart.y': '受力 F'
             },
             cn: {
                 'nav.subtitle': '马达效应互动实验室',
                 'page.title': '互动式 3D 马达效应 (含磁场方向)',
-                'page.description': '观察磁场与载流导体之间的相互作用。现在你可以清楚看到<strong>蓝色磁场箭头（B）</strong>与<strong>黄色电流箭头（I）</strong>。根据佛莱明左手定则，两者垂直的平面将决定导体受力（F）的方向。',
+                'page.description': '观察磁场与载流导体之间的相互作用。现在你可以清楚看到<strong>琥珀色磁场箭头（B）</strong>与<strong>绿色电流箭头（I）</strong>。根据佛莱明左手定则，两者垂直的平面将决定导体受力（F）的方向。',
                 'controls.title': '实验变数控制',
-                'controls.reset': '重设',
+                'controls.reset': '重置',
+                'controls.pause': '暂停',
+                'controls.resume': '继续',
                 'controls.current': '电流 (I)',
                 'controls.reverse': '反向 (-10A)',
                 'controls.off': '关闭 (0A)',
@@ -727,8 +786,13 @@
                 'legend.south': '南极 (S)',
                 'legend.current': '电流 (I)',
                 'legend.field': '磁场 (B)',
+                'legend.force': '受力 (F)',
                 'legend.hint': '拖曳旋转 • 滚轮缩放',
-                'chart.title': '实验数据观测'
+                'chart.title': '实验数据观测',
+                'chart.force': '受力 F (相对单位)',
+                'chart.now': '当前点',
+                'chart.x': '电流 I (A)',
+                'chart.y': '受力 F'
             }
         };
 
@@ -737,26 +801,36 @@
     if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
 
     function t(key) {
-            return translations[currentLang][key] || key;
+            const bundle = window.PhysicsI18n
+                ? PhysicsI18n.resolve(translations, currentLang)
+                : (translations[currentLang] || translations.en || {});
+            return (bundle && bundle[key]) || (translations.en && translations.en[key]) || key;
         }
 
-        function setLanguage(lang) {
-            currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
+        function setLanguage(lang, persist) {
+            currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+            if (persist !== false) {
+                if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+                else localStorage.setItem('preferred_language', currentLang);
+            }
             
             document.querySelectorAll('[data-i18n]').forEach(el => {
                 const key = el.getAttribute('data-i18n');
-                if (translations[lang] && translations[lang][key]) {
-                    if (key.includes('page.description') || key.includes('physics.desc')) {
-                        el.innerHTML = translations[lang][key];
-                    } else {
-                        el.textContent = translations[lang][key];
-                    }
+                if (key === 'controls.pause') return;
+                const val = t(key);
+                if (!val) return;
+                if (key.includes('page.description') || key.includes('physics.desc')) {
+                    el.innerHTML = val;
+                } else {
+                    el.textContent = val;
                 }
             });
+            const pauseBtn = document.getElementById('pause-sim');
+            if (pauseBtn) pauseBtn.textContent = t(paused ? 'controls.resume' : 'controls.pause');
             
             document.querySelectorAll('.lang-btn').forEach(btn => {
-                if (btn.getAttribute('data-lang') === lang) {
+                const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.getAttribute('data-lang') === currentLang);
+                if (active) {
                     btn.classList.add('bg-blue-600', 'text-white');
                     btn.classList.remove('text-slate-600');
                 } else {
@@ -765,15 +839,21 @@
                 }
             });
             
-            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-cn' || lang === 'cn' ? 'zh-CN' : lang === 'zh-hk' || lang === 'zh' ? 'zh-HK' : 'en');
+            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-cn' ? 'zh-CN' : currentLang === 'zh-hk' ? 'zh-HK' : 'en');
             
-            // Update dynamic text
+            if (typeof forceChart !== 'undefined' && forceChart) {
+                forceChart.data.datasets[0].label = t('chart.force');
+                forceChart.data.datasets[1].label = t('chart.now');
+                forceChart.options.scales.x.title.text = t('chart.x');
+                forceChart.options.scales.y.title.text = t('chart.y');
+                forceChart.update('none');
+            }
             updateSimulationState();
             document.getElementById('pole-status').textContent = state.polesFlipped ? t('status.pole.up') : t('status.pole.down');
         }
 
         window.addEventListener('DOMContentLoaded', () => {
-            setLanguage(currentLang);
+            setLanguage(currentLang, false);
         });
 
     </script>

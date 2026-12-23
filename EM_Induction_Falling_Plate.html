@@ -13,10 +13,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
     <script>
         window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fontCache: 'global' } };
     </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
     <style>
         :root { color-scheme: light; }
         body { font-family: 'Inter', sans-serif; overscroll-behavior: none; }
@@ -165,7 +165,8 @@ let camTheta = 0.35, camPhi = 1.15, camRadius = 7.5;
 const G = 9.81, REGION_H = 2.0, SLOWMO = 0.3, SCALE = 2.5;
 let B = 1.0, plateW = 0.4, plateH = 0.3, plateT = 0.04;
 let t = 0, running = false, paused = false, lastStamp = null, history = [];
-let displayY = 0;
+let displayY = REGION_H * SCALE / 2 - 0.35 * SCALE;
+let graphDirty = true;
 
 const vAt = time => G * time;
 const yAt = time => 0.5 * G * time * time;
@@ -243,6 +244,7 @@ function initThree() {
     plateGroup.add(electronMesh);
 
     scene.add(plateGroup);
+    addCornerLabels();
 
     vArrow = new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), new THREE.Vector3(), 0.5, PHYSICS_COLORS.velocity, 0.15, 0.1);
     aArrow = new THREE.ArrowHelper(new THREE.Vector3(0, -1, 0), new THREE.Vector3(), 0.7, PHYSICS_COLORS.accel, 0.15, 0.1);
@@ -254,7 +256,53 @@ function initThree() {
     setupCameraControls();
     rebuildPlate();
     updateScene();
-    animate();
+    requestAnimationFrame(animate);
+}
+
+function makeCornerSprite(text) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 78px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 64, 68);
+    const tex = new THREE.CanvasTexture(c);
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    spr.scale.set(0.42, 0.42, 1);
+    spr.renderOrder = 4;
+    return spr;
+}
+
+function addCornerLabels() {
+    const hw = plateW * SCALE / 2;
+    const hh = plateH * SCALE / 2;
+    const z = plateT * SCALE / 2 + 0.08;
+    const labels = [
+        { t: 'W', x: -hw, y: hh },
+        { t: 'Z', x: hw, y: hh },
+        { t: 'X', x: hw, y: -hh },
+        { t: 'Y', x: -hw, y: -hh }
+    ];
+    labels.forEach((lb) => {
+        const spr = makeCornerSprite(lb.t);
+        spr.position.set(lb.x, lb.y, z);
+        spr.userData.corner = lb.t;
+        plateGroup.add(spr);
+    });
+}
+
+function updateCornerLabels() {
+    const hw = plateW * SCALE / 2;
+    const hh = plateH * SCALE / 2;
+    const z = plateT * SCALE / 2 + 0.08;
+    plateGroup.children.forEach((c) => {
+        if (!c.userData || !c.userData.corner) return;
+        const map = { W: [-hw, hh], Z: [hw, hh], X: [hw, -hh], Y: [-hw, -hh] };
+        const p = map[c.userData.corner];
+        if (p) c.position.set(p[0], p[1], z);
+    });
 }
 
 function resizeThree() {
@@ -263,8 +311,19 @@ function resizeThree() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
-    graphCanvas.width = graphCanvas.parentElement.clientWidth - 32;
-    graphCanvas.height = 150;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = Math.max(1, graphCanvas.parentElement.clientWidth - 32);
+    const cssH = 150;
+    const tw = Math.round(cssW * dpr);
+    const th = Math.round(cssH * dpr);
+    if (graphCanvas.width !== tw || graphCanvas.height !== th) {
+        graphCanvas.width = tw;
+        graphCanvas.height = th;
+        graphCanvas.style.width = cssW + 'px';
+        graphCanvas.style.height = cssH + 'px';
+    }
+    gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    graphDirty = true;
 }
 
 function updateCameraFromSpherical() {
@@ -329,6 +388,7 @@ function rebuildPlate() {
     while (chargeGroup.children.length) {
         const c = chargeGroup.children.pop();
         c.geometry?.dispose();
+        if (c.material) c.material.dispose();
     }
     const n = 5;
     for (let i = 0; i < n; i++) {
@@ -349,12 +409,13 @@ function rebuildPlate() {
         chargeGroup.add(minus);
     }
     electronMesh.position.set(-plateW * SCALE * 0.15, 0, plateT * SCALE / 2 + 0.1);
+    updateCornerLabels();
 }
 
 function updateScene() {
     const tc = Math.min(t, maxT());
     const targetY = REGION_H * SCALE / 2 - 0.35 * SCALE - yAt(tc) * SCALE;
-    displayY += (targetY - displayY) * 0.12;
+    displayY = targetY;
     plateGroup.position.set(0, displayY, 0);
 
     const v = vAt(tc);
@@ -381,7 +442,7 @@ function updateScene() {
     electronMesh.visible = showF;
     fArrow.visible = showF;
     if (showF) {
-        const fl = Math.min(0.4 + v * 0.1, 1.2);
+        const fl = Math.min(0.4 + B * v * 0.12, 1.4);
         const ep = electronMesh.getWorldPosition(new THREE.Vector3());
         fArrow.position.copy(ep);
         fArrow.setDirection(new THREE.Vector3(1, 0, 0));
@@ -399,9 +460,10 @@ function updateScene() {
 }
 
 function drawGraph() {
-    const W = graphCanvas.width, H = graphCanvas.height;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = graphCanvas.width / dpr, H = graphCanvas.height / dpr;
     gctx.clearRect(0, 0, W, H);
-    const m = { l: 34, r: 8, t: 10, b: 22 };
+    const m = { l: 42, r: 8, t: 10, b: 22 };
     const gw = W - m.l - m.r, gh = H - m.t - m.b;
     const tMax = maxT(), vMax = G * tMax;
     gctx.strokeStyle = '#cbd5e1';
@@ -412,6 +474,15 @@ function drawGraph() {
     gctx.font = '10px Inter, sans-serif';
     gctx.textAlign = 'center';
     gctx.fillText('t (s)', m.l + gw / 2, H - 5);
+    gctx.save();
+    gctx.translate(12, m.t + gh / 2);
+    gctx.rotate(-Math.PI / 2);
+    gctx.fillText('v (m/s)', 0, 0);
+    gctx.restore();
+    gctx.textAlign = 'right';
+    gctx.fillText('0', m.l - 4, m.t + gh);
+    gctx.fillText(vMax.toFixed(1), m.l - 4, m.t + 8);
+    gctx.textAlign = 'center';
     gctx.strokeStyle = '#94a3b8';
     gctx.setLineDash([4, 4]);
     gctx.beginPath();
@@ -435,17 +506,22 @@ function animate(stamp) {
     requestAnimationFrame(animate);
     if (running && !paused && stamp) {
         if (lastStamp !== null) {
-            t += ((stamp - lastStamp) / 1000) * SLOWMO;
+            const dt = Math.max(0, Math.min(0.05, (stamp - lastStamp) / 1000));
+            t += dt * SLOWMO;
             if (t > maxT()) { t = maxT(); running = false; }
             history.push({ t, v: vAt(t) });
+            graphDirty = true;
         }
         lastStamp = stamp;
     } else if (!running) {
         lastStamp = null;
     }
     updateScene();
-    drawGraph();
-    renderer.render(scene, camera);
+    if (graphDirty) {
+        drawGraph();
+        graphDirty = false;
+    }
+    if (renderer && scene && camera) renderer.render(scene, camera);
 }
 
 function startDrop() {
@@ -463,6 +539,7 @@ function togglePause() {
 function resetSim() {
     running = false; paused = false; t = 0; history = []; lastStamp = null; displayY = REGION_H * SCALE / 2 - 0.35 * SCALE;
     document.getElementById('pauseBtn').innerText = t9n('btn.pause');
+    graphDirty = true;
     updateScene(); drawGraph();
 }
 
@@ -579,30 +656,37 @@ if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
     let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : (localStorage.getItem('preferred_language') || 'en'));
     if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
 function t9n(key) {
-    return (translations[currentLang] && translations[currentLang][key]) || translations.en[key] || key;
+    const bundle = window.PhysicsI18n
+        ? PhysicsI18n.resolve(translations, currentLang)
+        : (translations[currentLang] || translations.en || {});
+    return (bundle && bundle[key]) || translations.en[key] || key;
 }
-function setLanguage(lang) {
-    currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
+function setLanguage(lang, persist) {
+    currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+    if (persist !== false) {
+        if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+        else localStorage.setItem('preferred_language', currentLang);
+    }
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        if (translations[lang]?.[key]) el.innerText = translations[lang][key];
+        const val = t9n(key);
+        if (val) el.innerText = val;
     });
     document.querySelectorAll('.lang-btn').forEach(btn => {
-        const on = btn.getAttribute('data-lang') === lang;
+        const on = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.getAttribute('data-lang') === currentLang);
         btn.classList.toggle('bg-blue-600', on);
         btn.classList.toggle('text-white', on);
         btn.classList.toggle('text-slate-600', !on);
     });
-    document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-cn' || lang === 'cn' ? 'zh-CN' : lang === 'zh-hk' || lang === 'zh' ? 'zh-HK' : 'en');
+    document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-cn' ? 'zh-CN' : currentLang === 'zh-hk' ? 'zh-HK' : 'en');
     document.getElementById('pauseBtn').innerText = t9n(paused ? 'btn.resume' : 'btn.pause');
     const fb = document.getElementById('mcqFeedback');
     if (!fb.classList.contains('hidden') && fb.dataset.choice) fb.innerHTML = t9n('mcq.fb' + fb.dataset.choice);
     document.getElementById('hintText').textContent = t9n(running || t > 0 ? 'canvas.hintRunning' : 'canvas.hintStart');
 }
 
-setLanguage(currentLang);
-initThree();
+setLanguage(currentLang, false);
+if (typeof THREE !== 'undefined') initThree();
 </script>
     <script src="practice_questions.js"></script>
     <script src="practice_questions_data.js"></script>

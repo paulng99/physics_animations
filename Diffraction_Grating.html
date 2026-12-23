@@ -72,6 +72,7 @@
             <div class="flex gap-1 bg-slate-100 p-1 rounded-lg">
                 <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-1 rounded-md text-xs font-medium transition hover:bg-white" data-lang="zh-hk">繁</button>
                 <button onclick="setLanguage('en')" class="lang-btn px-3 py-1 rounded-md text-xs font-medium transition hover:bg-white bg-white shadow-sm text-blue-600" data-lang="en">EN</button>
+                <button onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-1 rounded-md text-xs font-medium transition hover:bg-white" data-lang="zh-cn">简</button>
             </div>
         </div>
     </nav>
@@ -90,7 +91,10 @@
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
                     <div class="flex justify-between items-center pb-4 border-b border-slate-100">
                         <h3 class="font-bold text-slate-800" data-i18n="controls.title">Parameters</h3>
-                        <button id="reset-btn" class="text-xs text-blue-600 font-bold hover:text-blue-700 transition" data-i18n="controls.reset">Reset</button>
+                        <div class="flex gap-2">
+                            <button id="pause-btn" class="text-xs text-slate-600 font-bold hover:text-blue-700 transition" data-i18n="controls.pause">Pause</button>
+                            <button id="reset-btn" class="text-xs text-blue-600 font-bold hover:text-blue-700 transition" data-i18n="controls.reset">Reset</button>
+                        </div>
                     </div>
 
                     <div>
@@ -158,7 +162,7 @@
                 <div class="relative">
                     <div id="three-container" data-gl-host></div>
                     <div class="absolute top-3 left-3 bg-slate-900/75 text-white text-xs font-semibold px-3 py-1 rounded-full pointer-events-none" data-i18n="three.title">3D Grating Bench</div>
-                    <div class="absolute bottom-3 right-3 bg-slate-900/75 text-white text-xs px-3 py-1 rounded-full pointer-events-none" data-i18n="three.hint">Drag to rotate • Scroll / pinch to zoom</div>
+                    <div class="absolute bottom-3 right-3 hidden sm:block bg-slate-900/75 text-white text-xs px-3 py-1 rounded-full pointer-events-none" data-i18n="three.hint">Drag to rotate • Scroll / pinch to zoom</div>
                     <div class="absolute bottom-3 left-3 flex flex-wrap gap-2 text-[11px] pointer-events-none">
                         <span class="bg-white/90 text-red-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.light">Light</span>
                         <span class="bg-white/90 text-green-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.grating">Grating</span>
@@ -234,6 +238,13 @@
         const defaultCamera = { radius: 11, theta: 0.55, phi: 1.15 };
         const cameraState = { ...defaultCamera };
         let animT = 0;
+        let lastTs = null;
+        let rafId = null;
+        let paused = false;
+        let lastRebuildN = null;
+        let lastRebuildD = null;
+        const SCREEN_X = 5.2;
+        const SCREEN_HALF_Z = 2.1;
 
         function wavelengthToColor(lambda) {
             let r, g, b;
@@ -254,14 +265,34 @@
 
         function getMaxima(lambda_um, d_um) {
             const maxima = [];
-            for (let n = 0; n < 12; n++) {
+            const nMax = Math.max(0, Math.floor(d_um / lambda_um + 1e-12));
+            for (let n = 0; n <= nMax; n++) {
                 const sinTheta = (n * lambda_um) / d_um;
-                if (sinTheta <= 1) {
-                    maxima.push({ n, theta: Math.asin(sinTheta) });
-                    if (n > 0) maxima.push({ n: -n, theta: Math.asin(-sinTheta) });
+                if (sinTheta <= 1 + 1e-12) {
+                    maxima.push({ n, theta: Math.asin(Math.min(1, sinTheta)) });
+                    if (n > 0) maxima.push({ n: -n, theta: Math.asin(-Math.min(1, sinTheta)) });
                 } else break;
             }
             return maxima;
+        }
+
+        function thetaToScreenZ(theta) {
+            return (theta / (Math.PI / 2)) * SCREEN_HALF_Z;
+        }
+
+        function fit2dCanvas(canvas) {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const w = Math.max(1, Math.round(canvas.clientWidth));
+            const h = Math.max(1, Math.round(canvas.clientHeight));
+            const tw = Math.round(w * dpr);
+            const th = Math.round(h * dpr);
+            if (canvas.width !== tw || canvas.height !== th) {
+                canvas.width = tw;
+                canvas.height = th;
+            }
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return { ctx, w, h, dpr };
         }
 
         function setCameraFromState() {
@@ -349,11 +380,23 @@
             }, { passive: true });
         }
 
+        function disposeObject3D(obj) {
+            if (!obj) return;
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+                if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+                else obj.material.dispose();
+            }
+        }
+
         function rebuildGrating(N) {
+            if (lastRebuildN === N && lastRebuildD === state.d) return;
+            lastRebuildN = N;
+            lastRebuildD = state.d;
             while (gratingGroup.children.length) {
                 const c = gratingGroup.children[0];
                 gratingGroup.remove(c);
-                if (c.geometry) c.geometry.dispose();
+                disposeObject3D(c);
             }
             const plateMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.5 });
             const slitMat = new THREE.MeshStandardMaterial({
@@ -368,7 +411,7 @@
             plate.castShadow = true;
             gratingGroup.add(plate);
             for (let i = 0; i < showN; i++) {
-                const slit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, 0.04), slitMat.clone());
+                const slit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, 0.04), i === 0 ? slitMat : slitMat.clone());
                 slit.position.set(0.02, 0, -half + i * spacing);
                 gratingGroup.add(slit);
             }
@@ -445,7 +488,7 @@
                 })
             );
             screenMesh.rotation.y = -Math.PI / 2;
-            screenMesh.position.set(5.2, 0, 0);
+            screenMesh.position.set(SCREEN_X, 0, 0);
             scene.add(screenMesh);
 
             rayGroup = new THREE.Group();
@@ -484,11 +527,10 @@
             while (rayGroup.children.length) {
                 const c = rayGroup.children[0];
                 rayGroup.remove(c);
-                if (c.geometry) c.geometry.dispose();
+                disposeObject3D(c);
             }
             const source = new THREE.Vector3(-3.95, 0, 0);
             const grating = new THREE.Vector3(0, 0, 0);
-            const screenX = 5.2;
             const mat = new THREE.LineBasicMaterial({
                 color: colorObj.hex,
                 transparent: true,
@@ -498,13 +540,13 @@
             // Incident beam
             const inc = new THREE.Line(
                 new THREE.BufferGeometry().setFromPoints([source, grating]),
-                mat.clone()
+                mat
             );
             rayGroup.add(inc);
 
-            maxima.filter((m) => Math.abs(m.n) <= 3).forEach((m) => {
-                const z = Math.tan(m.theta) * screenX * 0.55;
-                const end = new THREE.Vector3(screenX, 0, THREE.MathUtils.clamp(z, -1.9, 1.9));
+            maxima.forEach((m) => {
+                const z = thetaToScreenZ(m.theta);
+                const end = new THREE.Vector3(SCREEN_X, 0, THREE.MathUtils.clamp(z, -SCREEN_HALF_Z, SCREEN_HALF_Z));
                 const line = new THREE.Line(
                     new THREE.BufferGeometry().setFromPoints([grating, end]),
                     mat.clone()
@@ -515,9 +557,7 @@
         }
 
         function drawFlatScreen(maxima, colorObj) {
-            const ctx = screenCanvas.getContext('2d');
-            const w = screenCanvas.width = screenCanvas.clientWidth * 2;
-            const h = screenCanvas.height = screenCanvas.clientHeight * 2;
+            const { ctx, w, h } = fit2dCanvas(screenCanvas);
             ctx.fillStyle = 'black';
             ctx.fillRect(0, 0, w, h);
             maxima.forEach((m) => {
@@ -530,46 +570,51 @@
                 ctx.fillRect(x - w / 18, 0, w / 9, h);
                 ctx.fillStyle = 'white';
                 ctx.globalAlpha = 0.85;
-                ctx.fillRect(x - 1, 8, 2, h - 24);
+                ctx.fillRect(x - 1, 8, 2, h - 36);
                 ctx.globalAlpha = 1;
-                ctx.font = 'bold 18px Inter, sans-serif';
+                ctx.font = 'bold 12px Inter, sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(`n=${m.n}`, x, h - 8);
+                ctx.fillText(`n=${m.n}`, x, h - 28);
             });
         }
 
+        function gratingIntensity(theta, lambda_um, d_um, N) {
+            const beta = (Math.PI * d_um * Math.sin(theta)) / lambda_um;
+            if (Math.abs(Math.sin(beta)) < 1e-6) return N * N;
+            const val = Math.sin(N * beta) / Math.sin(beta);
+            return val * val;
+        }
+
         function drawGraph(lambda_um, d_um, N, colorObj) {
-            const ctx = graphCanvas.getContext('2d');
-            const w = graphCanvas.width = graphCanvas.clientWidth * 2;
-            const h = graphCanvas.height = graphCanvas.clientHeight * 2;
+            const { ctx, w, h } = fit2dCanvas(graphCanvas);
             ctx.clearRect(0, 0, w, h);
             ctx.strokeStyle = '#94a3b8';
-            ctx.lineWidth = 2;
+            ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(0, h - 20);
             ctx.lineTo(w, h - 20);
             ctx.stroke();
 
-            ctx.strokeStyle = colorObj.css;
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            const samples = 1000;
+            const samples = Math.max(1200, Math.round(w * 2), N * 80);
+            const thetas = [];
             for (let i = 0; i <= samples; i++) {
-                const pct = i / samples;
-                const theta = pct * Math.PI - Math.PI / 2;
-                const beta = (Math.PI * d_um * Math.sin(theta)) / lambda_um;
-                let intensity;
-                if (Math.abs(beta) < 1e-6) intensity = N * N;
-                else {
-                    const val = Math.sin(N * beta) / Math.sin(beta);
-                    intensity = val * val;
-                }
+                thetas.push((i / samples) * Math.PI - Math.PI / 2);
+            }
+            const maxima = getMaxima(lambda_um, d_um);
+            maxima.forEach((m) => thetas.push(m.theta));
+            thetas.sort((a, b) => a - b);
+
+            ctx.strokeStyle = colorObj.css;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            thetas.forEach((theta, i) => {
+                const intensity = gratingIntensity(theta, lambda_um, d_um, N);
                 const normI = intensity / (N * N);
-                const px = i * (w / samples);
+                const px = ((theta + Math.PI / 2) / Math.PI) * w;
                 const py = (h - 20) - normI * (h - 50);
                 if (i === 0) ctx.moveTo(px, py);
                 else ctx.lineTo(px, py);
-            }
+            });
             ctx.stroke();
             ctx.lineTo(w, h - 20);
             ctx.lineTo(0, h - 20);
@@ -610,9 +655,12 @@
             drawGraph(lambda_um, d_um, state.N, colorObj);
         }
 
-        function animate() {
-            requestAnimationFrame(animate);
-            animT += 0.016;
+        function animate(ts) {
+            rafId = requestAnimationFrame(animate);
+            if (lastTs === null) lastTs = ts;
+            const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+            lastTs = ts;
+            if (!paused) animT += dt;
             const tip = sourceMesh && sourceMesh.getObjectByName('laserTip');
             if (tip) tip.material.emissiveIntensity = 0.75 + Math.sin(animT * 4) * 0.2;
             rayGroup && rayGroup.children.forEach((line, i) => {
@@ -624,7 +672,7 @@
         }
 
         function resizeThree() {
-            if (!renderer || !camera) return;
+            if (!renderer || !camera || !threeContainer.clientWidth) return;
             const w = Math.max(threeContainer.clientWidth, 320);
             const h = Math.max(threeContainer.clientHeight, 240);
             renderer.setSize(w, h);
@@ -640,6 +688,8 @@
                 'page.description': 'Explore multi-slit interference in 3D. Adjust wavelength, grating spacing and slit count to see how spectral orders form on the screen.',
                 'controls.title': 'Parameters',
                 'controls.reset': 'Reset',
+                'controls.pause': 'Pause',
+                'controls.resume': 'Resume',
                 'controls.wavelength': 'Wavelength ($\\lambda$)',
                 'controls.spacing': 'Grating Spacing ($d$)',
                 'controls.lines': 'Lines per mm:',
@@ -673,6 +723,8 @@
                 'page.description': '以 3D 探索多狹縫干涉。調整波長、光柵間距與狹縫數，觀察光譜級數在螢幕上的形成。',
                 'controls.title': '參數',
                 'controls.reset': '重設',
+                'controls.pause': '暫停',
+                'controls.resume': '繼續',
                 'controls.wavelength': '波長 ($\\lambda$)',
                 'controls.spacing': '光柵間距 ($d$)',
                 'controls.lines': '每毫米線數：',
@@ -699,27 +751,75 @@
                 'formula.lambda': '波長',
                 'ai.title': '物理說明',
                 'ai.desc': '增加 $N$ 會使主極大強度按 $N^2$ 上升，峰寬按 $1/N$ 變窄，因而產生光柵清晰的譜線。'
+            },
+            'zh-cn': {
+                'nav.back': '返回首页',
+                'page.title': '衍射光栅',
+                'page.description': '以 3D 探索多狭缝干涉。调整波长、光栅间距与狭缝数，观察光谱级数在屏幕上的形成。',
+                'controls.title': '参数',
+                'controls.reset': '重置',
+                'controls.pause': '暂停',
+                'controls.resume': '继续',
+                'controls.wavelength': '波长 ($\\lambda$)',
+                'controls.spacing': '光栅间距 ($d$)',
+                'controls.lines': '每毫米线数：',
+                'controls.N': '狭缝数量 ($N$)',
+                'controls.N_hint': '影响主极大的锐度。',
+                'controls.presetDense': '密集光栅',
+                'controls.presetRed': '红激光',
+                'controls.presetGreen': '绿激光',
+                'data.title': '结果',
+                'data.n_max': '最大级数 ($n_{max}$)',
+                'data.theta1': '第一级 $\\theta_1$',
+                'data.n_max_hint': '单侧可观察最大级数理论值 ($d/\\lambda$)。',
+                'three.title': '3D 光栅实验台',
+                'three.hint': '拖曳旋转 • 滚轮／双指缩放',
+                'legend.light': '光线',
+                'legend.grating': '光栅',
+                'legend.screen': '屏幕',
+                'screen.view': '衍射图样（角度 $\\theta$）',
+                'graph.title': '强度分布',
+                'formula.title': '光栅方程',
+                'formula.d': '狭缝间距',
+                'formula.theta': '衍射角',
+                'formula.n': '级数 (0, 1, 2...)',
+                'formula.lambda': '波长',
+                'ai.title': '物理说明',
+                'ai.desc': '增加 $N$ 会使主极大强度按 $N^2$ 上升，峰宽按 $1/N$ 变窄，因而产生光栅清晰的谱线。'
             }
         };
+        if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
 
         let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : (localStorage.getItem('preferred_language') || 'en'));
-    if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
-        if (currentLang === 'zh') currentLang = 'zh-hk';
+        if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
 
-        function setLanguage(lang) {
-            if (lang === 'zh') lang = 'zh-hk';
-            currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
-            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+        function t(key) {
+            const bundle = window.PhysicsI18n
+                ? PhysicsI18n.resolve(translations, currentLang)
+                : (translations[currentLang] || translations.en || {});
+            if (bundle && bundle[key] !== undefined) return bundle[key];
+            return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+        }
+
+        function setLanguage(lang, persist) {
+            currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+            if (persist !== false) {
+                if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+                else localStorage.setItem('preferred_language', currentLang);
+            }
+            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
             document.querySelectorAll('[data-i18n]').forEach((el) => {
                 const key = el.getAttribute('data-i18n');
-                const val = translations[lang]?.[key];
+                if (key === 'controls.pause') return;
+                const val = t(key);
                 if (!val) return;
-                if (key.includes('desc') || key.includes('hint') && key.startsWith('ai')) el.innerHTML = val;
+                if (key.includes('desc') || (key.includes('hint') && key.startsWith('ai'))) el.innerHTML = val;
                 else el.textContent = val;
             });
+            const pauseBtn = document.getElementById('pause-btn');
+            if (pauseBtn) pauseBtn.textContent = t(paused ? 'controls.resume' : 'controls.pause');
             document.querySelectorAll('.lang-btn').forEach((btn) => {
-                const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+                const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
                 btn.classList.toggle('bg-white', active);
                 btn.classList.toggle('shadow-sm', active);
                 btn.classList.toggle('text-blue-600', active);
@@ -731,10 +831,19 @@
         dSlider.addEventListener('input', updateSimulation);
         NSlider.addEventListener('input', updateSimulation);
 
+        document.getElementById('pause-btn').addEventListener('click', () => {
+            paused = !paused;
+            lastTs = null;
+            document.getElementById('pause-btn').textContent = t(paused ? 'controls.resume' : 'controls.pause');
+        });
         document.getElementById('reset-btn').addEventListener('click', () => {
             lambdaSlider.value = defaults.lambda;
             dSlider.value = defaults.d;
             NSlider.value = defaults.N;
+            paused = false;
+            lastTs = null;
+            animT = 0;
+            document.getElementById('pause-btn').textContent = t('controls.pause');
             resetCameraView();
             updateSimulation();
         });
@@ -754,10 +863,14 @@
 
         window.addEventListener('resize', resizeThree);
 
-        initThreeScene();
-        updateSimulation();
-        setLanguage(currentLang === 'zh-hk' ? 'zh-hk' : 'en');
-        animate();
+        if (typeof THREE === 'undefined') {
+            threeContainer.innerHTML = '<p class="text-white p-6">3D engine failed to load.</p>';
+        } else {
+            initThreeScene();
+            updateSimulation();
+            setLanguage(currentLang, false);
+            rafId = requestAnimationFrame(animate);
+        }
     </script>
 
     <script src="practice_questions.js"></script>

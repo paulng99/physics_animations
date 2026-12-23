@@ -76,6 +76,7 @@
                 <div class="flex gap-1 bg-slate-100 p-1 rounded-lg">
                     <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-1 rounded-md text-xs font-medium transition hover:bg-white" data-lang="zh-hk">繁</button>
                     <button onclick="setLanguage('en')" class="lang-btn px-3 py-1 rounded-md text-xs font-medium transition hover:bg-white bg-white shadow-sm text-blue-600" data-lang="en">EN</button>
+                    <button onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-1 rounded-md text-xs font-medium transition hover:bg-white" data-lang="zh-cn">简</button>
                 </div>
             </div>
         </div>
@@ -99,7 +100,10 @@
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-5">
                     <div class="flex justify-between items-center pb-4 border-b border-slate-100">
                         <h3 class="font-bold text-slate-800" data-i18n="controls.title">Parameters</h3>
-                        <button id="reset-btn" class="px-3 py-2 min-h-[44px] rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-red-50 hover:text-red-600 transition-all" data-i18n="controls.reset">Reset</button>
+                        <div class="flex gap-2">
+                            <button id="pause-btn" class="px-3 py-2 min-h-[44px] rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-all" data-i18n="controls.pause">Pause</button>
+                            <button id="reset-btn" class="px-3 py-2 min-h-[44px] rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-red-50 hover:text-red-600 transition-all" data-i18n="controls.reset">Reset</button>
+                        </div>
                     </div>
 
                     <div>
@@ -305,9 +309,9 @@
         const defaultCamera = { radius: 12.5, theta: 0.62, phi: 1.18 };
         const cameraState = { ...defaultCamera };
         let animT = 0;
-        const raycaster = new THREE.Raycaster();
-        const pointerNDC = new THREE.Vector2();
-        const dragPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 7.2);
+        let lastTs = null;
+        let paused = false;
+        let raycaster, pointerNDC, dragPlane;
 
         function t(key) {
             return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[key] : translations[currentLang]?.[key]) ?? translations.en?.[key] ?? key;
@@ -322,15 +326,22 @@
         function besselJ1(x) {
             if (x === 0) return 0;
             const ax = Math.abs(x);
-            let term = ax / 2;
-            let sum = term;
-            const y = (ax * ax) / 4;
-            for (let k = 1; k < 30; k++) {
-                term *= -y / (k * (k + 1));
-                sum += term;
-                if (Math.abs(term) < 1e-14 * (Math.abs(sum) + 1e-30)) break;
+            let j1;
+            if (ax > 10) {
+                // Hankel asymptotic expansion for large |x|
+                j1 = Math.sqrt(2 / (Math.PI * ax)) * Math.cos(ax - 3 * Math.PI / 4);
+            } else {
+                let term = ax / 2;
+                let sum = term;
+                const y = (ax * ax) / 4;
+                for (let k = 1; k < 30; k++) {
+                    term *= -y / (k * (k + 1));
+                    sum += term;
+                    if (Math.abs(term) < 1e-14 * (Math.abs(sum) + 1e-30)) break;
+                }
+                j1 = sum;
             }
-            return x < 0 ? -sum : sum;
+            return x < 0 ? -j1 : j1;
         }
 
         function airyI(u) {
@@ -434,6 +445,9 @@
         }
 
         function initThreeScene() {
+            raycaster = new THREE.Raycaster();
+            pointerNDC = new THREE.Vector2();
+            dragPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 7.2);
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x020617);
 
@@ -673,25 +687,30 @@
         }
 
         function syncSepSlider() {
+            const thMin = thetaMin();
             if (state.mode === 'telescope') {
-                sepSlider.min = '0.20';
-                sepSlider.max = '12';
+                sepSlider.min = (0.2 * thMin * ARCSEC).toFixed(3);
+                sepSlider.max = (3.5 * thMin * ARCSEC).toFixed(3);
                 sepSlider.step = '0.01';
-                sepSlider.value = (state.thetaRad * ARCSEC).toFixed(2);
+                const v = Math.min(parseFloat(sepSlider.max), Math.max(parseFloat(sepSlider.min), state.thetaRad * ARCSEC));
+                sepSlider.value = v.toFixed(2);
+                state.thetaRad = parseFloat(sepSlider.value) / ARCSEC;
             } else if (state.mode === 'microscope') {
                 const L = 0.003;
-                const sUm = state.thetaRad * L * 1e6;
-                sepSlider.min = '0.05';
-                sepSlider.max = '4';
+                sepSlider.min = (0.2 * thMin * L * 1e6).toFixed(3);
+                sepSlider.max = (3.5 * thMin * L * 1e6).toFixed(3);
                 sepSlider.step = '0.01';
-                sepSlider.value = sUm.toFixed(2);
+                const v = Math.min(parseFloat(sepSlider.max), Math.max(parseFloat(sepSlider.min), state.thetaRad * L * 1e6));
+                sepSlider.value = v.toFixed(2);
+                state.thetaRad = (parseFloat(sepSlider.value) * 1e-6) / L;
             } else {
                 const L = 0.002;
-                const sNm = state.thetaRad * L * 1e9;
-                sepSlider.min = '0.02';
-                sepSlider.max = '8';
+                sepSlider.min = (0.2 * thMin * L * 1e9).toFixed(3);
+                sepSlider.max = (3.5 * thMin * L * 1e9).toFixed(3);
                 sepSlider.step = '0.01';
-                sepSlider.value = sNm.toFixed(2);
+                const v = Math.min(parseFloat(sepSlider.max), Math.max(parseFloat(sepSlider.min), state.thetaRad * L * 1e9));
+                sepSlider.value = v.toFixed(2);
+                state.thetaRad = (parseFloat(sepSlider.value) * 1e-9) / L;
             }
         }
 
@@ -812,15 +831,20 @@
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
             const w = Math.max(diskCanvas.clientWidth, 200);
             const h = Math.max(diskCanvas.clientHeight, 120);
-            diskCanvas.width = w * dpr;
-            diskCanvas.height = h * dpr;
+            const tw = Math.round(w * dpr);
+            const th = Math.round(h * dpr);
+            if (diskCanvas.width !== tw || diskCanvas.height !== th) {
+                diskCanvas.width = tw;
+                diskCanvas.height = th;
+            }
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.fillStyle = '#020617';
             ctx.fillRect(0, 0, w, h);
+            const side = Math.min(w, h);
             const tmp = document.createElement('canvas');
             tmp.width = 256; tmp.height = 256;
             drawAiryImage(tmp.getContext('2d'), 256, 256, colorObj, thMin, theta);
-            ctx.drawImage(tmp, 0, 0, w, h);
+            ctx.drawImage(tmp, (w - side) / 2, (h - side) / 2, side, side);
             ctx.fillStyle = 'rgba(255,255,255,0.7)';
             ctx.font = '12px Inter, sans-serif';
             ctx.fillText('A', w / 2 + 8, 18);
@@ -836,14 +860,18 @@
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
             const w = Math.max(graphCanvas.clientWidth, 240);
             const h = Math.max(graphCanvas.clientHeight, 180);
-            graphCanvas.width = w * dpr;
-            graphCanvas.height = h * dpr;
+            const gtw = Math.round(w * dpr);
+            const gth = Math.round(h * dpr);
+            if (graphCanvas.width !== gtw || graphCanvas.height !== gth) {
+                graphCanvas.width = gtw;
+                graphCanvas.height = gth;
+            }
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, w, h);
 
             const left = 48, right = 16, top = 36, bottom = 36;
             const gw = w - left - right, gh = h - top - bottom;
-            const uMax = 2.8;
+            const uMax = 2 * 1.22;
             const halfU = (theta / 2) / (thMin / 1.22);
 
             ctx.strokeStyle = '#e2e8f0';
@@ -901,7 +929,7 @@
             ctx.setLineDash([3, 3]);
             ctx.strokeStyle = '#d97706';
             ctx.lineWidth = 1.2;
-            const uFirst = halfU - 1.22;
+            const uFirst = Math.max(-uMax, Math.min(uMax, halfU - 1.22));
             ctx.beginPath();
             ctx.moveTo(xOf(uFirst), top);
             ctx.lineTo(xOf(uFirst), top + gh);
@@ -918,12 +946,18 @@
                 const c = rayGroup.children[0];
                 rayGroup.remove(c);
                 if (c.geometry) c.geometry.dispose();
+                if (c.material) c.material.dispose();
             }
             const y = THREE.MathUtils.clamp(0.85 * (theta / thMin), 0.12, 1.65);
             sourceA.position.set(-7.2, y, 0);
             sourceB.position.set(-7.2, -y, 0);
 
-            const aperture = new THREE.Vector3(-0.2, 0, 0);
+            if (apertureGroup) {
+                const dMM = state.dM * 1000;
+                const scale = THREE.MathUtils.clamp(dMM / 80, 0.45, 1.8);
+                apertureGroup.scale.set(1, scale, scale);
+            }
+
             const screenX = 5.4;
             const imgY = THREE.MathUtils.clamp(0.55 * (theta / thMin), 0.08, 1.05);
 
@@ -934,15 +968,16 @@
                 rayGroup.add(line);
             }
 
+            // Inverting lens: source A (+y) focuses to −imgY
             addLine(sourceA.position.clone(), new THREE.Vector3(-0.2, 0.42, 0), PHYSICS_COLORS.force, true);
             addLine(sourceA.position.clone(), new THREE.Vector3(-0.2, -0.18, 0), PHYSICS_COLORS.force, true);
-            addLine(new THREE.Vector3(0.35, 0.28, 0), new THREE.Vector3(screenX, imgY, 0), PHYSICS_COLORS.force, true);
-            addLine(new THREE.Vector3(0.35, -0.12, 0), new THREE.Vector3(screenX, imgY, 0), PHYSICS_COLORS.force, true);
+            addLine(new THREE.Vector3(-0.2, 0.42, 0), new THREE.Vector3(screenX, -imgY, 0), PHYSICS_COLORS.force, true);
+            addLine(new THREE.Vector3(-0.2, -0.18, 0), new THREE.Vector3(screenX, -imgY, 0), PHYSICS_COLORS.force, true);
 
             addLine(sourceB.position.clone(), new THREE.Vector3(-0.2, -0.42, 0), PHYSICS_COLORS.velocity, true);
             addLine(sourceB.position.clone(), new THREE.Vector3(-0.2, 0.18, 0), PHYSICS_COLORS.velocity, true);
-            addLine(new THREE.Vector3(0.35, -0.28, 0), new THREE.Vector3(screenX, -imgY, 0), PHYSICS_COLORS.velocity, true);
-            addLine(new THREE.Vector3(0.35, 0.12, 0), new THREE.Vector3(screenX, -imgY, 0), PHYSICS_COLORS.velocity, true);
+            addLine(new THREE.Vector3(-0.2, -0.42, 0), new THREE.Vector3(screenX, imgY, 0), PHYSICS_COLORS.velocity, true);
+            addLine(new THREE.Vector3(-0.2, 0.18, 0), new THREE.Vector3(screenX, imgY, 0), PHYSICS_COLORS.velocity, true);
         }
 
         function updateSimulation() {
@@ -955,6 +990,7 @@
                 state.dM = parseFloat(dSlider.value) / 1000;
             }
             if (!isDraggingSource) readSepFromSlider();
+            syncSepSlider();
 
             const thMin = thetaMin();
             const theta = state.thetaRad;
@@ -1001,6 +1037,7 @@
             } else {
                 extra.textContent = t('data.telescope_note');
             }
+            if (window.MathJax?.typesetPromise) MathJax.typesetPromise([extra]).catch(function () {});
 
             if (sourceA && sourceB) {
                 sourceA.material.color.setHex(PHYSICS_COLORS.force);
@@ -1047,9 +1084,12 @@
             updateSimulation();
         }
 
-        function animate() {
+        function animate(ts) {
             requestAnimationFrame(animate);
-            animT += 0.016;
+            if (lastTs === null) lastTs = ts;
+            const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+            lastTs = ts;
+            if (!paused) animT += dt;
             if (sourceA) sourceA.material.emissiveIntensity = 0.75 + 0.2 * Math.sin(animT * 3.2);
             if (sourceB) sourceB.material.emissiveIntensity = 0.75 + 0.2 * Math.sin(animT * 3.2 + 1.2);
             rayGroup && rayGroup.children.forEach((line, i) => {
@@ -1078,6 +1118,8 @@
                 'page.description': 'Two point sources are just resolvable when the central maximum of one Airy disk sits on the first minimum of the other. For a circular aperture, $\\theta \\approx 1.22\\,\\lambda/d$. Drag a source, then watch $\\lambda$ and $d$ change the blur.',
                 'controls.title': 'Parameters',
                 'controls.reset': 'Reset',
+                'controls.pause': 'Pause',
+                'controls.resume': 'Resume',
                 'controls.instrument': 'Instrument',
                 'controls.telescope': 'Telescope',
                 'controls.microscope': 'Microscope',
@@ -1102,8 +1144,8 @@
                 'data.theta': 'Actual $\\theta$',
                 'data.ratio': '$\\theta / \\theta_{\\min}$',
                 'data.dip': 'Central dip',
-                'data.smin': 'Minimum spacing $s_{\\min} \\approx \\theta_{\\min} L$ =',
-                'data.telescope_note': 'Larger $d$ or shorter $\\lambda$ lowers $\\theta_{\\min}$ (higher resolving power).',
+                'data.smin': 'Minimum spacing s_min ≈ θ_min L =',
+                'data.telescope_note': 'Larger d or shorter λ lowers θ_min (higher resolving power).',
                 'status.resolved': 'RESOLVED',
                 'status.just': 'JUST RESOLVED',
                 'status.unresolved': 'UNRESOLVED',
@@ -1134,13 +1176,15 @@
                 'page.description': '當一個艾里斑的中央極大剛好落在另一個的第一極小上，兩點光源便剛可分辨。圓孔光闌： $\\theta \\approx 1.22\\,\\lambda/d$。可拖曳光源，並觀察 $\\lambda$ 與 $d$ 如何改變模糊程度。',
                 'controls.title': '參數',
                 'controls.reset': '重設',
+                'controls.pause': '暫停',
+                'controls.resume': '繼續',
                 'controls.instrument': '儀器',
                 'controls.telescope': '望遠鏡',
                 'controls.microscope': '顯微鏡',
                 'controls.tem': 'TEM',
                 'controls.wavelength': '波長 ($\\lambda$)',
                 'controls.voltage': '加速電壓 ($V$)',
-                'controls.voltage_hint': '德布罗意波長 $\\lambda = h/\\sqrt{2m_e eV}$（原子世界）。',
+                'controls.voltage_hint': '德布羅意波長 $\\lambda = h/\\sqrt{2m_e eV}$（原子世界）。',
                 'controls.aperture': '光闌直徑 ($d$)',
                 'controls.separation': '角距 ($\\theta$)',
                 'controls.spacing': '物距間隔 ($s$)',
@@ -1158,8 +1202,8 @@
                 'data.theta': '實際 $\\theta$',
                 'data.ratio': '$\\theta / \\theta_{\\min}$',
                 'data.dip': '中央凹陷',
-                'data.smin': '最小間隔 $s_{\\min} \\approx \\theta_{\\min} L$ =',
-                'data.telescope_note': '增大 $d$ 或縮短 $\\lambda$ 會降低 $\\theta_{\\min}$（提高分辨本領）。',
+                'data.smin': '最小間隔 s_min ≈ θ_min L =',
+                'data.telescope_note': '增大 d 或縮短 λ 會降低 θ_min（提高分辨本領）。',
                 'status.resolved': '可分辨',
                 'status.just': '剛可分辨',
                 'status.unresolved': '未能分辨',
@@ -1178,34 +1222,44 @@
                 'formula.d': '光闌／透鏡直徑',
                 'formula.note': '剛可分辨：一個衍射圖樣的中央極大與另一個的第一極小重合。',
                 'ai.title': '物理說明',
-                'ai.desc': '圓孔把每個點光源衍射成艾里斑。較大的 $d$ 或較短的 $\\lambda$ 會縮小 $\\theta_{\\min}$，使兩靠近物體變得可分辨。這正是 TEM（德布罗意波長極短）分辨本領遠高於光學顯微鏡、以及大口徑透鏡／物鏡分辨本領較高的原因。',
+                'ai.desc': '圓孔把每個點光源衍射成艾里斑。較大的 $d$ 或較短的 $\\lambda$ 會縮小 $\\theta_{\\min}$，使兩靠近物體變得可分辨。這正是 TEM（德布羅意波長極短）分辨本領遠高於光學顯微鏡、以及大口徑透鏡／物鏡分辨本領較高的原因。',
                 'modal.open': '解釋',
                 'modal.title': '瑞利判據 — HKDSE',
-                'modal.body': '<p>當一個衍射圖樣的<b>中心</b>剛好落在另一個的<b>第一極小</b>上，兩像便<b>剛可分辨</b>。</p><p>對於<b>圓形</b>光闌、透鏡或反射鏡，第一暗環位於 $\\theta \\approx 1.22\\,\\lambda/d$（HKDSE 數據冊：原子世界及醫學物理）。</p><p>單狹縫則用 $\\lambda/a$ 而非 $1.22\\,\\lambda/d$。$1.22$ 來自圓孔衍射貝塞爾函數 $J_1$ 的第一零點。</p><p><b>原子世界：</b>TEM 電子的德布罗意波長遠短於可見光，故 $\\theta_{\\min}$ 小得多，分辨本領高得多。</p><p><b>醫學物理：</b>透鏡的分辨本領就是此衍射極限 $\\theta$（或對應物距間隔 $s \\approx \\theta L$）。</p>'
+                'modal.body': '<p>當一個衍射圖樣的<b>中心</b>剛好落在另一個的<b>第一極小</b>上，兩像便<b>剛可分辨</b>。</p><p>對於<b>圓形</b>光闌、透鏡或反射鏡，第一暗環位於 $\\theta \\approx 1.22\\,\\lambda/d$（HKDSE 數據冊：原子世界及醫學物理）。</p><p>單狹縫則用 $\\lambda/a$ 而非 $1.22\\,\\lambda/d$。$1.22$ 來自圓孔衍射貝塞爾函數 $J_1$ 的第一零點。</p><p><b>原子世界：</b>TEM 電子的德布羅意波長遠短於可見光，故 $\\theta_{\\min}$ 小得多，分辨本領高得多。</p><p><b>醫學物理：</b>透鏡的分辨本領就是此衍射極限 $\\theta$（或對應物距間隔 $s \\approx \\theta L$）。</p>'
             }
         };
         // zh-cn: reuse zh-hk copy for existing UI; override new shell tip/lock strings
         translations['zh-cn'] = Object.assign({}, translations['zh-hk'], {
+            'nav.back': '返回首页',
+            'page.title': '瑞利判据',
             'tip.telescope': '望远镜 — 调 λ 与光阑 d。',
             'tip.microscope': '显微镜 — 较小光阑尺度。',
             'tip.tem': 'TEM — λ 由加速电压决定。',
-            'lock.fixed': '（本模式固定）'
+            'lock.fixed': '（本模式固定）',
+            'controls.pause': '暂停',
+            'controls.resume': '继续',
+            'controls.reset': '重置',
+            'controls.voltage_hint': '德布罗意波长 $\\lambda = h/\\sqrt{2m_e eV}$（原子世界）。',
+            'data.smin': '最小间隔 s_min ≈ θ_min L =',
+            'data.telescope_note': '增大 d 或缩短 λ 会降低 θ_min（提高分辨本领）。',
+            'ai.desc': '圆孔把每个点光源衍射成艾里斑。较大的 $d$ 或较短的 $\\lambda$ 会缩小 $\\theta_{\\min}$，使两靠近物体变得可分辨。这正是 TEM（德布罗意波长极短）分辨本领远高于光学显微镜、以及大口径透镜／物镜分辨本领较高的原因。',
+            'modal.body': '<p>当一个衍射图样的<b>中心</b>刚好落在另一个的<b>第一极小</b>上，两像便<b>刚可分辨</b>。</p><p>对于<b>圆形</b>光阑、透镜或反射镜，第一暗环位于 $\\theta \\approx 1.22\\,\\lambda/d$（HKDSE 数据册：原子世界及医学物理）。</p><p>单狭缝则用 $\\lambda/a$ 而非 $1.22\\,\\lambda/d$。$1.22$ 来自圆孔衍射贝塞尔函数 $J_1$ 的第一零点。</p><p><b>原子世界：</b>TEM 电子的德布罗意波长远短于可见光，故 $\\theta_{\\min}$ 小得多，分辨本领高得多。</p><p><b>医学物理：</b>透镜的分辨本领就是此衍射极限 $\\theta$（或对应物距间隔 $s \\approx \\theta L$）。</p>'
         });
+        if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
 
         let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : (localStorage.getItem('preferred_language') || 'en'));
-    if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
-        if (currentLang === 'zh' || currentLang === 'cn' || currentLang === 'zh-TW' || currentLang === 'zh-CN') {
-            currentLang = 'zh-hk';
-        }
+        if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
 
-        function setLanguage(lang) {
-            if (window.PhysicsI18n) lang = PhysicsI18n.normalize(lang);
-            currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
-            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+        function setLanguage(lang, persist) {
+            currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+            if (persist !== false) {
+                if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+                else localStorage.setItem('preferred_language', currentLang);
+            }
+            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
             document.querySelectorAll('[data-i18n]').forEach((el) => {
                 const key = el.getAttribute('data-i18n');
-                const val = translations[lang]?.[key];
+                const val = t(key);
                 if (!val) return;
                 if (key.includes('desc') || key.includes('body') || key.includes('note') || key.includes('hint')) {
                     el.innerHTML = val;
@@ -1214,14 +1268,20 @@
                 }
             });
             document.querySelectorAll('.lang-btn').forEach((btn) => {
-                const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+                const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
                 btn.classList.toggle('bg-white', active);
                 btn.classList.toggle('shadow-sm', active);
                 btn.classList.toggle('text-blue-600', active);
             });
+            configureModeControls();
             updateSepLabel();
             updateSimulation();
             updateModeTip();
+            const pauseBtn = document.getElementById('pause-btn');
+            if (pauseBtn) {
+                pauseBtn.setAttribute('data-i18n', paused ? 'controls.resume' : 'controls.pause');
+                pauseBtn.textContent = t(paused ? 'controls.resume' : 'controls.pause');
+            }
             if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
         }
         window.setLanguage = setLanguage;
@@ -1235,9 +1295,23 @@
             btn.addEventListener('click', () => setMode(btn.dataset.mode));
         });
 
+        document.getElementById('pause-btn').addEventListener('click', () => {
+            paused = !paused;
+            lastTs = null;
+            const pauseBtn = document.getElementById('pause-btn');
+            pauseBtn.setAttribute('data-i18n', paused ? 'controls.resume' : 'controls.pause');
+            pauseBtn.textContent = t(paused ? 'controls.resume' : 'controls.pause');
+        });
         document.getElementById('reset-btn').addEventListener('click', () => {
+            paused = false;
+            lastTs = null;
             setMode('telescope');
             resetCameraView();
+            const pauseBtn = document.getElementById('pause-btn');
+            if (pauseBtn) {
+                pauseBtn.setAttribute('data-i18n', 'controls.pause');
+                pauseBtn.textContent = t('controls.pause');
+            }
         });
         document.getElementById('snap-btn').addEventListener('click', snapToRayleigh);
         document.getElementById('preset-unresolved-btn').addEventListener('click', () => {
@@ -1263,11 +1337,15 @@
 
         window.addEventListener('resize', resizeThree);
 
-        initThreeScene();
-        configureModeControls();
-        syncSepSlider();
-        setLanguage(currentLang === 'zh-hk' ? 'zh-hk' : 'en');
-        animate();
+        if (typeof THREE !== 'undefined') {
+            initThreeScene();
+            configureModeControls();
+            syncSepSlider();
+            setLanguage(currentLang, false);
+            requestAnimationFrame(animate);
+        } else {
+            setLanguage(currentLang, false);
+        }
     </script>
 
     <script src="practice_questions.js"></script>

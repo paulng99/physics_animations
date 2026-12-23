@@ -78,6 +78,7 @@
       </a>
       <div class="flex gap-2">
         <button type="button" onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-2 rounded-lg text-sm font-medium transition hover:bg-blue-100 text-slate-600 min-h-[44px]" data-lang="zh-hk">繁</button>
+        <button type="button" onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-2 rounded-lg text-sm font-medium transition hover:bg-blue-100 text-slate-600 min-h-[44px]" data-lang="zh-cn">简</button>
         <button type="button" onclick="setLanguage('en')" class="lang-btn px-3 py-2 rounded-lg text-sm font-medium transition hover:bg-blue-100 bg-blue-600 text-white min-h-[44px]" data-lang="en">EN</button>
       </div>
     </nav>
@@ -98,7 +99,10 @@
         <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5 space-y-5">
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-lg font-semibold text-slate-800" data-i18n="controls.title">Controls</h2>
-            <button type="button" id="btn-reset" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-red-50 hover:text-red-600 transition-all text-sm font-semibold min-h-[44px]" data-i18n="controls.reset">Reset</button>
+            <div class="flex gap-2">
+              <button type="button" id="btn-pause" class="px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition-all text-sm font-semibold min-h-[44px]" data-i18n="controls.pause">Pause</button>
+              <button type="button" id="btn-reset" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-red-50 hover:text-red-600 transition-all text-sm font-semibold min-h-[44px]" data-i18n="controls.reset">Reset</button>
+            </div>
           </div>
 
           <div class="rounded-xl bg-blue-50 border border-blue-100 p-3 space-y-2">
@@ -244,7 +248,7 @@
             <span class="bg-white/80 backdrop-blur-md border border-white/20 text-xs font-semibold px-3 py-1.5 rounded-full text-red-700" data-i18n="legend.ray">Ray / normal</span>
           </div>
 
-          <div class="absolute bottom-4 right-4 bg-gray-900/80 backdrop-blur text-white px-4 py-2.5 rounded-full text-xs sm:text-sm pointer-events-none" data-i18n="canvas.hint">
+          <div class="absolute bottom-4 right-4 hidden sm:block bg-gray-900/80 backdrop-blur text-white px-4 py-2.5 rounded-full text-xs sm:text-sm pointer-events-none" data-i18n="canvas.hint">
             Drag to rotate · Pinch/scroll to zoom · Tap water for ripples
           </div>
         </div>
@@ -320,6 +324,8 @@
         'page.description': 'Explore water-wave reflection, refraction, diffraction and interference in a 3D ripple tank. Tap the surface to make ripples, place barriers or slits, and use a glass plate (shallow region) to see wavelength change.',
         'controls.title': 'Controls',
         'controls.reset': 'Reset',
+        'controls.pause': 'Pause',
+        'controls.resume': 'Resume',
         'controls.frequency': 'Frequency $f$ (vibrator)',
         'controls.frequencyHint': 'Drag to change $f$. Deep-water speed stays fixed, so $\\lambda = v/f$ updates live.',
         'controls.wavelength': 'Wavelength $\\lambda$ (deep)',
@@ -376,6 +382,8 @@
         'page.description': '以三維水波槽探究水波的反射、折射、衍射與干涉。可點擊或觸碰水面製造波紋，放置障礙物或狹縫，並以玻璃板造成淺水區以觀察波長改變。',
         'controls.title': '控制項',
         'controls.reset': '重設',
+        'controls.pause': '暫停',
+        'controls.resume': '繼續',
         'controls.frequency': '頻率 $f$（振動器）',
         'controls.frequencyHint': '拖動以改變 $f$。深水波速保持不變，故 $\\lambda = v/f$ 會即時更新。',
         'controls.wavelength': '波長 $\\lambda$（深水）',
@@ -424,25 +432,88 @@
         'info.physics.desc': '深水波速遵從 $v = f\\lambda$。淺水區中 $v_2 = v_1\\sqrt{h_2/h_1}$，故在相同 $f$ 下 $\\lambda_2$ 變短。狹縫後方的衍射以惠更斯次波源模擬；雙縫干涉來自相干疊加。',
         'info.diff.title': '與楊氏雙縫頁面的分別',
         'info.diff.desc': '本頁為課本水波槽實驗的三維版本，強調波前、障礙物、淺水折射與互動波紋，並提供頻閃燈，而非光學條紋計算器。'
+      },
+      'zh-cn': {
+        'nav.back': '返回主页',
+        'page.badge': 'HKDSE 波动 · 水波槽',
+        'page.title': '水波槽',
+        'page.description': '以三维水波槽探究水波的反射、折射、衍射与干涉。可点击或触碰水面制造波纹，放置障碍物或狭缝，并以玻璃板造成浅水区以观察波长改变。',
+        'controls.title': '控制项',
+        'controls.reset': '重置',
+        'controls.pause': '暂停',
+        'controls.resume': '继续',
+        'controls.frequency': '频率 $f$（振动器）',
+        'controls.frequencyHint': '拖动以改变 $f$。深水波速保持不变，故 $\\lambda = v/f$ 会即时更新。',
+        'controls.wavelength': '波长 $\\lambda$（深水）',
+        'controls.amplitude': '振幅',
+        'controls.source': '波源',
+        'observe.title': '观察重点',
+        'observe.tip': '请留意：在深水波速固定时，频率升高则波长变短（$\\lambda = v/f$）。进入浅水区（玻璃板）时，波长变短，但频率保持不变。',
+        'source.plane': '平面波',
+        'source.point': '点波源',
+        'source.hint': '提示：点击或轻触水面可投下波纹。',
+        'controls.barrier': '障碍物／狭缝',
+        'barrier.none': '无',
+        'barrier.reflect': '反射板',
+        'barrier.single': '单狭缝',
+        'barrier.double': '双狭缝',
+        'controls.slitWidth': '缝宽 $a$',
+        'controls.slitSep': '缝距 $d$',
+        'controls.shallow': '浅水区（玻璃板）',
+        'controls.depthRatio': '水深比 $h_2/h_1$',
+        'controls.strobe': '频闪灯',
+        'controls.slow': '慢动作',
+        'controls.rays': '显示波前／射线',
+        'data.title': '实时读数',
+        'data.freq': '频率 $f$',
+        'data.lambda': '波长 $\\lambda$',
+        'data.speed': '波速 $v$',
+        'data.relation': '$v = f\\lambda$',
+        'data.lambdaShallow': '$\\lambda$（浅水）',
+        'data.vShallow': '$v$（浅水）',
+        'data.note': '单位为模拟单位（u）。通过浅水区时频率保持不变。',
+        'presets.title': '教学预设',
+        'presets.reflect': '反射',
+        'presets.refract': '折射',
+        'presets.single': '单缝衍射',
+        'presets.double': '双缝干涉',
+        'challenge.title': '小挑战',
+        'challenge.desc': '选用单缝预设，调节缝宽，使衍射最为明显（当 $a \\approx \\lambda$ 时）。',
+        'challenge.wait': '状态：尚未完成',
+        'challenge.ok': '状态：很好——衍射已十分明显！',
+        'legend.velocity': '$v$ 波速',
+        'legend.front': '波前',
+        'legend.shallow': '浅水／玻璃板',
+        'legend.ray': '射线／法线',
+        'canvas.hint': '拖曳旋转 · 双指／滚轮缩放 · 轻触水面制造波纹',
+        'info.physics.title': '物理模型',
+        'info.physics.desc': '深水波速遵从 $v = f\\lambda$。浅水区中 $v_2 = v_1\\sqrt{h_2/h_1}$，故在相同 $f$ 下 $\\lambda_2$ 变短。狭缝后方的衍射以惠更斯次波源模拟；双缝干涉来自相干叠加。',
+        'info.diff.title': '与杨氏双缝页面的分别',
+        'info.diff.desc': '本页为课本水波槽实验的三维版本，强调波前、障碍物、浅水折射与互动波纹，并提供频闪灯，而非光学条纹计算器。'
       }
     };
     if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
 
     function t(key) {
-      const pack = translations[currentLang] || translations.en;
+      const pack = window.PhysicsI18n
+        ? PhysicsI18n.resolve(translations, currentLang)
+        : (translations[currentLang] || translations.en);
       return pack[key] ?? translations.en[key] ?? key;
     }
 
-    function setLanguage(lang) {
-      currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
+    function setLanguage(lang, persist) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist !== false) {
+        if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+        else localStorage.setItem('preferred_language', currentLang);
+      }
       document.documentElement.lang = window.PhysicsI18n
         ? PhysicsI18n.htmlLang(currentLang)
-        : (currentLang === 'zh-hk' || currentLang === 'zh' ? 'zh-HK' : 'en');
+        : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
 
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
-        const val = (translations[currentLang] || translations.en)[key];
+        const val = t(key);
         if (!val) return;
         if (
           key.includes('desc') || key.includes('physics') || key.includes('note') ||
@@ -466,6 +537,11 @@
       });
 
       updateChallengeStatus();
+      const pauseBtn = document.getElementById('btn-pause');
+      if (pauseBtn) {
+        pauseBtn.setAttribute('data-i18n', paused ? 'controls.resume' : 'controls.pause');
+        pauseBtn.textContent = t(paused ? 'controls.resume' : 'controls.pause');
+      }
       if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
     }
     window.setLanguage = setLanguage;
@@ -475,16 +551,18 @@
     let scene, camera, renderer, waterMesh, waterGeo;
     let barrierGroup, shallowMesh, rayGroup, sourceMarker;
     let simTime = 0;
-    let lastTs = performance.now();
+    let lastTs = null;
+    let paused = false;
     let gridN = 48;
+    const INCIDENT_THETA = 0.42;
 
     let theta = 0.55, phi = 0.72, radius = 14;
     let isCameraDrag = false, startCamX = 0, startCamY = 0;
     let pointerDownX = 0, pointerDownY = 0, pointerMoved = false;
     let lastTouchDist = null, lastTouchX = null, lastTouchY = null;
-    const raycaster = new THREE.Raycaster();
-    const pointerNDC = new THREE.Vector2();
-    const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    let raycaster = null;
+    let pointerNDC = null;
+    let waterPlane = null;
 
     function isMobile() {
       return Math.min(window.innerWidth, window.innerHeight) < 700 || /Mobi|Android/i.test(navigator.userAgent);
@@ -500,14 +578,10 @@
 
     /** Keep deep-water speed fixed when f changes → λ = v/f shortens as f rises. */
     function applyFrequency(f) {
-      state.frequency = clamp(f, FREQ_MIN, FREQ_MAX);
-      let lam = state.deepSpeed / Math.max(0.01, state.frequency);
-      if (lam < LAMBDA_MIN || lam > LAMBDA_MAX) {
-        lam = clamp(lam, LAMBDA_MIN, LAMBDA_MAX);
-        // Only adjust v when λ would leave the slider range
-        state.deepSpeed = state.frequency * lam;
-      }
-      state.wavelength = lam;
+      const fMin = Math.max(FREQ_MIN, state.deepSpeed / LAMBDA_MAX);
+      const fMax = Math.min(FREQ_MAX, state.deepSpeed / LAMBDA_MIN);
+      state.frequency = clamp(f, fMin, fMax);
+      state.wavelength = state.deepSpeed / Math.max(0.01, state.frequency);
       document.getElementById('slider-freq').value = state.frequency;
       document.getElementById('slider-lambda').value = state.wavelength;
     }
@@ -538,21 +612,83 @@
       return (2 * Math.PI) / Math.max(0.2, lam);
     }
 
+    function incidentTheta() {
+      return state.shallow ? INCIDENT_THETA : 0;
+    }
+
+    function refractedTheta() {
+      const th1 = incidentTheta();
+      const sin2 = Math.sin(th1) * speedRatio();
+      return Math.asin(clamp(sin2, -0.999, 0.999));
+    }
+
     function opticalPathFromLeft(x, z) {
-      // Approximate cumulative phase path for a plane wave travelling +x,
-      // with different k in shallow region.
-      if (!state.shallow || z < TANK.shallowZ0 || z > TANK.shallowZ1) {
-        return x;
+      // Equivalent deep-water path for a plane wave. When the glass plate is on,
+      // incidence is oblique and Snell's law sets the refracted angle.
+      const th1 = incidentTheta();
+      const c1 = Math.cos(th1);
+      const s1 = Math.sin(th1);
+      if (!state.shallow) return x * c1 + z * s1;
+
+      const th2 = refractedTheta();
+      const c2 = Math.max(0.05, Math.cos(th2));
+      const t2 = Math.tan(th2);
+      const t1 = Math.tan(th1);
+      const invR = 1 / Math.max(0.2, speedRatio());
+
+      if (x <= TANK.shallowX0) return x * c1 + z * s1;
+
+      let zEntry;
+      if (x < TANK.shallowX1) {
+        zEntry = z - (x - TANK.shallowX0) * t2;
+      } else {
+        zEntry = z - (TANK.shallowX1 - TANK.shallowX0) * t2 - (x - TANK.shallowX1) * t1;
       }
-      const kDeep = (2 * Math.PI) / state.wavelength;
-      const kSh = (2 * Math.PI) / (state.wavelength * speedRatio());
-      if (x <= TANK.shallowX0) return x;
-      if (x >= TANK.shallowX1) {
-        const deepPath = TANK.shallowX0 + (x - TANK.shallowX1);
-        const shallowPath = (TANK.shallowX1 - TANK.shallowX0) * (kSh / kDeep);
-        return deepPath + shallowPath;
+
+      const throughPlate = zEntry >= TANK.shallowZ0 && zEntry <= TANK.shallowZ1
+        && z >= TANK.shallowZ0 - 0.35 && z <= TANK.shallowZ1 + 0.35;
+      if (!throughPlate) return x * c1 + z * s1;
+
+      const phaseIn = TANK.shallowX0 * c1 + zEntry * s1;
+      if (x < TANK.shallowX1) {
+        return phaseIn + ((x - TANK.shallowX0) / c2) * invR;
       }
-      return TANK.shallowX0 + (x - TANK.shallowX0) * (kSh / kDeep);
+      const slab = ((TANK.shallowX1 - TANK.shallowX0) / c2) * invR;
+      return phaseIn + slab + (x - TANK.shallowX1) / c1;
+    }
+
+    function segmentShallowLength(sx, sz, x, z) {
+      if (!state.shallow) return 0;
+      const dx = x - sx;
+      const dz = z - sz;
+      let t0 = 0;
+      let t1 = 1;
+      function clip(p, q) {
+        if (Math.abs(p) < 1e-12) return q >= 0;
+        const r = q / p;
+        if (p < 0) {
+          if (r > t1) return false;
+          if (r > t0) t0 = r;
+        } else {
+          if (r < t0) return false;
+          if (r < t1) t1 = r;
+        }
+        return true;
+      }
+      if (!clip(-dx, sx - TANK.shallowX0)) return 0;
+      if (!clip(dx, TANK.shallowX1 - sx)) return 0;
+      if (!clip(-dz, sz - TANK.shallowZ0)) return 0;
+      if (!clip(dz, TANK.shallowZ1 - sz)) return 0;
+      if (t1 <= t0) return 0;
+      return Math.hypot(dx, dz) * (t1 - t0);
+    }
+
+    function opticalPath(sx, sz, x, z) {
+      const r = Math.hypot(x - sx, z - sz);
+      if (!state.shallow || r < 1e-8) return r;
+      const shallowLen = segmentShallowLength(sx, sz, x, z);
+      const deepLen = Math.max(0, r - shallowLen);
+      return deepLen + shallowLen / Math.max(0.2, speedRatio());
     }
 
     function slitCenters() {
@@ -562,6 +698,35 @@
         return [-half, half];
       }
       return [];
+    }
+
+    function slitHuygensSources() {
+      const centres = slitCenters();
+      const sources = [];
+      const nSub = state.barrierMode === 'double' ? 7 : 9;
+      const halfW = state.slitWidth / 2;
+      centres.forEach((c) => {
+        for (let i = 0; i < nSub; i++) {
+          const u = nSub === 1 ? 0 : (i / (nSub - 1)) * 2 - 1;
+          sources.push(c + u * halfW);
+        }
+      });
+      return sources;
+    }
+
+    function constrainSlits() {
+      if (state.barrierMode === 'double') {
+        const maxW = Math.max(0.3, state.slitSep - 0.15);
+        if (state.slitWidth > maxW) state.slitWidth = maxW;
+        const slitSlider = document.getElementById('slider-slit');
+        if (slitSlider) {
+          slitSlider.max = String(maxW);
+          slitSlider.value = String(state.slitWidth);
+        }
+      } else {
+        const slitSlider = document.getElementById('slider-slit');
+        if (slitSlider) slitSlider.max = '2.2';
+      }
     }
 
     function isInSlit(z) {
@@ -580,13 +745,11 @@
       const dx = x - sx;
       const dz = z - sz;
       const r = Math.sqrt(dx * dx + dz * dz) + 1e-4;
-      // Use average k along path (cheap): evaluate at midpoint depth
-      const mx = (x + sx) * 0.5;
-      const mz = (z + sz) * 0.5;
-      const k = localK(mx, mz);
+      const kDeep = (2 * Math.PI) / state.wavelength;
+      const path = opticalPath(sx, sz, x, z);
       const omega = 2 * Math.PI * state.frequency;
       const atten = 1 / Math.sqrt(1 + r * 0.55);
-      return amp * atten * Math.sin(k * r - omega * t + phase0);
+      return amp * atten * Math.sin(kDeep * path - omega * t + phase0);
     }
 
     function sampleHeight(x, z, t) {
@@ -621,13 +784,12 @@
             const path = opticalPathFromLeft(x, z);
             h += A * Math.sin(kDeep * path - omega * t);
           } else if (behind) {
-            // Huygens secondary sources at slit centres
-            const centres = slitCenters();
+            // Huygens secondary sources distributed across each slit width
+            const sources = slitHuygensSources();
             const ampEach = A * 0.9 * Math.min(1.2, state.slitWidth / state.wavelength);
-            centres.forEach((cz) => {
-              // Phase of incident wave at barrier
-              const phase0 = kDeep * TANK.barrierX;
-              h += cylindricalWave(x, z, TANK.barrierX, cz, t, ampEach / centres.length, phase0);
+            sources.forEach((cz) => {
+              const phase0 = kDeep * opticalPathFromLeft(TANK.barrierX, cz);
+              h += cylindricalWave(x, z, TANK.barrierX, cz, t, ampEach / sources.length, phase0);
             });
           }
         }
@@ -639,11 +801,11 @@
             h += cylindricalWave(x, z, sx, sz, t, A, 0);
           }
           if (behind) {
-            const centres = slitCenters();
+            const sources = slitHuygensSources();
             const ampEach = A * 0.85 * Math.min(1.2, state.slitWidth / state.wavelength);
-            centres.forEach((cz) => {
-              const phaseAtSlit = localK(TANK.barrierX, cz) * Math.hypot(TANK.barrierX - sx, cz - sz);
-              h += cylindricalWave(x, z, TANK.barrierX, cz, t, ampEach / centres.length, phaseAtSlit);
+            sources.forEach((cz) => {
+              const phaseAtSlit = kDeep * opticalPath(sx, sz, TANK.barrierX, cz);
+              h += cylindricalWave(x, z, TANK.barrierX, cz, t, ampEach / sources.length, phaseAtSlit);
             });
           }
         } else if (hasReflect) {
@@ -670,15 +832,16 @@
         if (hasSlits && behind && r.x < TANK.barrierX && !isInSlit(z) && dist > 0.01) {
           // Approximate transmission only via slits (Huygens)
           let via = 0;
-          slitCenters().forEach((cz) => {
-            via += cylindricalWave(x, z, TANK.barrierX, cz, age, r.amp * Math.exp(-age * 0.55) * 0.5, 0);
+          const sources = slitHuygensSources();
+          sources.forEach((cz) => {
+            via += cylindricalWave(x, z, TANK.barrierX, cz, age, r.amp * Math.exp(-age * 0.55) * 0.5 / sources.length, 0);
           });
           h += via;
           continue;
         }
         const envelope = Math.exp(-age * 0.7) * Math.exp(-Math.abs(dist - front) * 1.2);
-        const k = localK(x, z);
-        h += r.amp * envelope * Math.sin(k * dist - omega * age);
+        const kDeepTap = (2 * Math.PI) / state.wavelength;
+        h += r.amp * envelope * Math.sin(kDeepTap * opticalPath(r.x, r.z, x, z) - omega * age);
       }
 
       // Soft clamp
@@ -745,12 +908,13 @@
     function clearRayGroup() {
       while (rayGroup.children.length) {
         const c = rayGroup.children.pop();
-        if (c.geometry) c.geometry.dispose();
-        // ArrowHelper owns nested meshes; dispose child geos if present
-        if (c.children && c.children.length) {
-          c.traverse((obj) => {
-            if (obj.geometry) obj.geometry.dispose();
-          });
+        // r128 ArrowHelper shares static line/cone geometries — dispose materials only
+        if (c.isArrowHelper || (c.line && c.cone)) {
+          if (c.line && c.line.material) c.line.material.dispose();
+          if (c.cone && c.cone.material) c.cone.material.dispose();
+        } else {
+          if (c.geometry) c.geometry.dispose();
+          if (c.material) c.material.dispose();
         }
       }
     }
@@ -768,27 +932,23 @@
       addArrow(new THREE.Vector3(-4.2, 0.35, 3.6), new THREE.Vector3(1, 0, 0), 1.2, PHYSICS_COLORS.velocity);
 
       if (state.shallow) {
-        // Normal at shallow boundary (along +x)
         const ny = 0.45;
-        const nz = 0;
         const nx = TANK.shallowX0;
-        addArrow(new THREE.Vector3(nx, ny, nz), new THREE.Vector3(1, 0, 0), 1.0, PHYSICS_COLORS.force);
-        // Incident ray (plane wave along +x)
-        addArrow(new THREE.Vector3(nx - 2.2, ny, nz), new THREE.Vector3(1, 0, 0), 1.8, 0x2563eb);
-        // Refracted ray: bend toward normal when entering slower medium (always along normal for normal incidence)
-        // For teaching, show a slightly oblique ray pair
-        const thetaI = 0.45;
-        const nRatio = 1 / Math.max(0.2, speedRatio()); // v1/v2
-        const sinT = Math.min(0.95, Math.sin(thetaI) / nRatio);
-        const thetaT = Math.asin(sinT);
+        const thetaI = incidentTheta();
+        const thetaT = refractedTheta();
+        const startX = nx - 2.0;
+        const startZ = -1.4;
+        const incLen = (nx - startX) / Math.max(0.2, Math.cos(thetaI));
+        const hitZ = startZ + Math.sin(thetaI) * incLen;
+        addArrow(new THREE.Vector3(nx, ny, hitZ), new THREE.Vector3(1, 0, 0), 1.0, PHYSICS_COLORS.force);
         addArrow(
-          new THREE.Vector3(nx - 2.0, ny, -1.4),
+          new THREE.Vector3(startX, ny, startZ),
           new THREE.Vector3(Math.cos(thetaI), 0, Math.sin(thetaI)),
-          1.7,
+          incLen,
           0x2563eb
         );
         addArrow(
-          new THREE.Vector3(nx, ny, -1.4 + Math.sin(thetaI) * 1.7),
+          new THREE.Vector3(nx, ny, hitZ),
           new THREE.Vector3(Math.cos(thetaT), 0, Math.sin(thetaT)),
           1.8,
           PHYSICS_COLORS.bField
@@ -796,10 +956,13 @@
       }
 
       if (state.barrierMode === 'reflect') {
-        // Incident + reflected schematic
-        addArrow(new THREE.Vector3(-2.5, 0.4, -2.2), new THREE.Vector3(1, 0, 0.35).normalize(), 2.2, 0x2563eb);
-        addArrow(new THREE.Vector3(0, 0.4, -2.2 + 0.35 * 2.2), new THREE.Vector3(-1, 0, 0.35).normalize(), 2.0, PHYSICS_COLORS.force);
-        addArrow(new THREE.Vector3(0, 0.4, -1.4), new THREE.Vector3(-1, 0, 0), 1.0, PHYSICS_COLORS.displacement);
+        const incDir = new THREE.Vector3(1, 0, 0.35).normalize();
+        const start = new THREE.Vector3(-2.5, 0.4, -2.2);
+        const incLen = (TANK.barrierX - start.x) / Math.max(0.2, incDir.x);
+        const hit = start.clone().add(incDir.clone().multiplyScalar(incLen));
+        addArrow(start, incDir, incLen, 0x2563eb);
+        addArrow(hit, new THREE.Vector3(-1, 0, 0.35).normalize(), 2.0, PHYSICS_COLORS.force);
+        addArrow(new THREE.Vector3(TANK.barrierX, 0.4, hit.z), new THREE.Vector3(-1, 0, 0), 1.0, PHYSICS_COLORS.displacement);
       }
 
       // Wavefront rings hint for point source
@@ -829,6 +992,7 @@
       box.classList.toggle('opacity-50', !on);
       box.classList.toggle('pointer-events-none', !on);
       document.getElementById('slider-sep').disabled = state.barrierMode !== 'double';
+      constrainSlits();
     }
 
     function syncShallowUI() {
@@ -908,7 +1072,7 @@
       } else if (name === 'single') {
         Object.assign(state, {
           frequency: 2.2, wavelength: 1.0, amplitude: 0.15,
-          sourceMode: 'plane', barrierMode: 'single', slitWidth: 1.0,
+          sourceMode: 'plane', barrierMode: 'single', slitWidth: 2.0,
           shallow: false, showRays: true, strobe: true, slowMo: false
         });
       } else if (name === 'double') {
@@ -960,6 +1124,7 @@
     }
 
     function pickWater(clientX, clientY) {
+      if (!raycaster || !pointerNDC || !waterPlane || !camera) return null;
       const rect = container.getBoundingClientRect();
       pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
       pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -993,6 +1158,10 @@
     }
 
     function initThree() {
+      if (typeof THREE === 'undefined') return;
+      raycaster = new THREE.Raycaster();
+      pointerNDC = new THREE.Vector2();
+      waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
       // Keep mesh modest for SwiftShader / mobile; visual quality comes from lighting + colour
       gridN = isMobile() ? 32 : 44;
       scene = new THREE.Scene();
@@ -1004,7 +1173,7 @@
 
       renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
       renderer.setSize(container.offsetWidth, container.offsetHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.shadowMap.enabled = false;
       container.appendChild(renderer.domElement);
 
@@ -1098,7 +1267,8 @@
       setupCameraControls();
       updateSimulation();
       if (window.PhysicsGlOverlay) PhysicsGlOverlay.ready();
-      animate();
+      lastTs = null;
+      requestAnimationFrame(animate);
     }
 
     function setupCameraControls() {
@@ -1193,16 +1363,22 @@
       });
     }
 
-    function animate() {
+    function animate(ts) {
       requestAnimationFrame(animate);
-      const now = performance.now();
-      let dt = Math.min(0.05, (now - lastTs) / 1000);
-      lastTs = now;
+      if (!renderer || !scene || !camera) return;
+      if (lastTs === null) { lastTs = ts; return; }
+      let dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
 
       if (reducedMotion) {
         dt *= 0.25;
       } else if (state.slowMo) {
         dt *= 0.28;
+      }
+
+      if (paused) {
+        renderer.render(scene, camera);
+        return;
       }
 
       if (!state.strobe) {
@@ -1234,7 +1410,7 @@
     }
 
     window.addEventListener('resize', () => {
-      if (!camera || !renderer) return;
+      if (!camera || !renderer || !container.offsetHeight) return;
       camera.aspect = container.offsetWidth / Math.max(1, container.offsetHeight);
       camera.updateProjectionMatrix();
       renderer.setSize(container.offsetWidth, container.offsetHeight);
@@ -1246,7 +1422,10 @@
         state[key] = parseFloat(e.target.value);
         if (formatter) formatter(state[key]);
         updateReadouts();
-        if (key === 'slitWidth' || key === 'slitSep') buildBarrierMeshes();
+        if (key === 'slitWidth' || key === 'slitSep') {
+          constrainSlits();
+          buildBarrierMeshes();
+        }
         if (key === 'depthRatio') {
           updateShallowVisual();
           updateRayHelpers();
@@ -1292,21 +1471,34 @@
     document.getElementById('preset-single').addEventListener('click', () => applyPreset('single'));
     document.getElementById('preset-double').addEventListener('click', () => applyPreset('double'));
 
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      paused = !paused;
+      lastTs = null;
+      const pauseBtn = document.getElementById('btn-pause');
+      pauseBtn.setAttribute('data-i18n', paused ? 'controls.resume' : 'controls.pause');
+      pauseBtn.textContent = t(paused ? 'controls.resume' : 'controls.pause');
+    });
+
     document.getElementById('btn-reset').addEventListener('click', () => {
       Object.assign(state, defaults);
       syncDeepSpeedFromState();
       ripples.length = 0;
       simTime = 0;
+      paused = false;
+      lastTs = null;
       theta = 0.55;
       phi = 0.72;
       radius = 14;
       updateCameraFromSpherical();
       syncUIFromState();
       updateSimulation();
+      const pauseBtn = document.getElementById('btn-pause');
+      pauseBtn.setAttribute('data-i18n', 'controls.pause');
+      pauseBtn.textContent = t('controls.pause');
     });
 
     // Boot
-    setLanguage(currentLang);
+    setLanguage(currentLang, false);
     if (document.readyState === 'loading') {
       window.addEventListener('DOMContentLoaded', initThree);
     } else {

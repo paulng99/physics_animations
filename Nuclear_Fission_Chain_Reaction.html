@@ -17,7 +17,7 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
-    #three-container { width: 100%; height: 480px; cursor: grab; border-radius: 12px; overflow: hidden; background: #0f172a; }
+    #three-container { width: 100%; height: min(62vh, 480px); min-height: 320px; cursor: grab; border-radius: 12px; overflow: hidden; background: #0f172a; touch-action: none; }
     #three-container:active { cursor: grabbing; }
     .status-sub { color: #16a34a; }
     .status-crit { color: #2563eb; }
@@ -47,6 +47,7 @@
       <div class="flex gap-2">
         <button type="button" onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium hover:bg-blue-100" data-lang="zh-hk">繁</button>
         <button type="button" onclick="setLanguage('en')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" data-lang="en">EN</button>
+        <button type="button" onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-1 rounded-lg text-sm font-medium hover:bg-blue-100" data-lang="zh-cn">简</button>
       </div>
     </div>
   </nav>
@@ -162,7 +163,7 @@
               </div>
             </div>
           </div>
-          <div id="overheatBanner" class="absolute top-4 right-4 left-4 md:left-auto md:max-w-xs z-20 items-center gap-2 bg-amber-500/95 text-amber-950 px-4 py-3 rounded-xl text-xs font-bold shadow-lg pointer-events-none">
+          <div id="overheatBanner" class="absolute top-16 right-4 left-4 md:top-4 md:left-auto md:max-w-xs z-20 items-center gap-2 bg-amber-500/95 text-amber-950 px-4 py-3 rounded-xl text-xs font-bold shadow-lg pointer-events-none">
             <span aria-hidden="true">⚠</span>
             <span data-i18n="warn.overheat">Abstract overheating warning — energy rising rapidly (supercritical). Not a realistic blast scene.</span>
           </div>
@@ -255,6 +256,7 @@
         'chart.title': 'Neutrons per generation & cumulative energy',
         'chart.n': 'Neutrons',
         'chart.e': 'Energy',
+        'chart.gen': 'gen →',
         'info.title': 'Physics notes (for teachers & students)',
         'info.p1': 'A thermal neutron can be captured by ²³⁵U, splitting it into two fission fragments and releasing typically 2–3 neutrons plus about 200 MeV, mainly as kinetic energy of the fragments (mass defect → E = mc²).',
         'info.p2': 'A moderator (e.g. water or graphite) slows fast fission neutrons so they are more likely to cause further fissions. Control rods absorb neutrons and keep the multiplication factor k near 1 in a power plant.',
@@ -312,10 +314,69 @@
         'chart.title': '每代中子數與累計能量',
         'chart.n': '中子',
         'chart.e': '能量',
+        'chart.gen': '代 →',
         'info.title': '物理說明（供教師與學生參考）',
         'info.p1': '熱中子可被鈾-235 俘獲，使之分裂為兩顆裂變碎片，並釋出通常 2 至 3 顆中子及約 200 MeV 能量，主要以碎片動能形式出現（質量虧損 → E = mc²）。',
         'info.p2': '慢化劑（例如水或石墨）使快中子減速，提高引發進一步裂變的機會。控制棒吸收中子，使核電廠中的倍增因數 k 維持接近 1。',
         'info.p3': '本模型高度簡化：原子核與中子並非按比例；逃逸、吸收與裂變機率為課堂可視性而調校；「失控連鎖反應（示意）」僅顯示抽象超臨界增長——不含爆炸或傷亡畫面。'
+      },
+      'zh-cn': {
+        'nav.back': '返回',
+        tag: '3D HKDSE · 放射现象与核能',
+        title: '核裂变连锁反应与反应堆',
+        subtitle: '向铀-235 发射一颗中子，调节铀核密度、慢化剂与控制棒插入程度，在反应堆截面视图中观察次临界、临界或超临界连锁反应。',
+        'controls.title': '控制面板',
+        'btn.reset': '重置',
+        'btn.fire': '发射中子',
+        'btn.pause': '暂停',
+        'btn.resume': '继续',
+        'controls.density': '铀-235 密度',
+        'controls.moderator': '慢化剂',
+        'controls.rods': '控制棒插入程度',
+        'controls.speed': '动画速度',
+        'controls.trails': '显示中子拖尾',
+        'presets.title': '预设情境',
+        'preset.single': '单次裂变',
+        'preset.reactor': '可控反应堆',
+        'preset.runaway': '失控',
+        'preset.bomb': '失控连锁反应（示意）',
+        'observe.label': '观察重点',
+        'observe.tip': '请观察插入控制棒或增加慢化剂时，倍增因数 k 与每代中子数如何改变。',
+        'stats.title': '实时数据',
+        'stats.neutrons': '自由中子数',
+        'stats.fuel': '完整铀-235',
+        'stats.fissions': '裂变次数',
+        'stats.energy': '累计释放能量',
+        'stats.k': '估计倍增因数 k',
+        'stats.state': '反应堆状态',
+        'stats.generation': '中子代数',
+        'crit.title': '临界状态',
+        'state.idle': '待命',
+        'state.sub': '次临界（k < 1）',
+        'state.crit': '临界（k ≈ 1）',
+        'state.super': '超临界（k > 1）',
+        'state.subShort': 'k < 1',
+        'state.critShort': 'k ≈ 1',
+        'state.superShort': 'k > 1',
+        'formula.title': '重点概念',
+        'formula.fission': '²³⁵U + n → 裂变碎片 + 2–3 颗中子 + 约 200 MeV',
+        'formula.emc': '质量亏损：E = mc²',
+        'formula.k': 'k < 1 次临界 · k ≈ 1 临界 · k > 1 超临界',
+        'legend.u235': '铀-235 原子核',
+        'legend.neutron': '中子（速度 v）',
+        'legend.fragment': '裂变碎片',
+        'legend.energy': '能量闪光',
+        'legend.rod': '控制棒',
+        'warn.overheat': '抽象过热警示——能量急速上升（超临界）。并非真实爆炸场面。',
+        hint: '拖曳 • 滚轮 • 双指缩放',
+        'chart.title': '每代中子数与累计能量',
+        'chart.n': '中子',
+        'chart.e': '能量',
+        'chart.gen': '代 →',
+        'info.title': '物理说明（供教师与学生参考）',
+        'info.p1': '热中子可被铀-235 俘获，使之分裂为两颗裂变碎片，并释出通常 2 至 3 颗中子及约 200 MeV 能量，主要以碎片动能形式出现（质量亏损 → E = mc²）。',
+        'info.p2': '慢化剂（例如水或石墨）使快中子减速，提高引发进一步裂变的机会。控制棒吸收中子，使核电厂中的倍增因数 k 维持接近 1。',
+        'info.p3': '本模型高度简化：原子核与中子并非按比例；逃逸、吸收与裂变机率为课堂可视性而调校；「失控连锁反应（示意）」仅显示抽象超临界增长——不含爆炸或伤亡画面。'
       }
     };
     if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
@@ -329,10 +390,13 @@
       return bundle[key] ?? translations.en[key] ?? key;
     }
 
-    function setLanguage(lang) {
-      currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      try { localStorage.setItem('preferred_language', currentLang); } catch (e) { /* ignore */ }
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : 'en');
+    function setLanguage(lang, persist) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist !== false) {
+        if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+        else { try { localStorage.setItem('preferred_language', currentLang); } catch (e) { /* ignore */ } }
+      }
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const k = el.getAttribute('data-i18n');
         const val = t(k);
@@ -347,6 +411,7 @@
       });
       updatePauseLabel();
       updateStatsUI();
+      chartDirty = true;
       if (window.MathJax?.typesetPromise) MathJax.typesetPromise();
     }
 
@@ -375,8 +440,12 @@
     const defaultCam = { theta: 0.85, phi: 1.05, radius: 16 };
     let isCameraDrag = false, startCamX, startCamY;
     let paused = false;
-    let lastTs = performance.now();
-    let dummy = new THREE.Object3D();
+    let lastTs = null;
+    let dummy = null;
+    let chartDirty = true;
+    let burstTimers = [];
+    let sharedGeo = null;
+    let sharedMat = null;
 
     const state = {
       density: 80,
@@ -518,14 +587,40 @@
       return new THREE.Vector3(Math.random() * 3, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 3);
     }
 
+    function ensureSharedAssets() {
+      if (sharedGeo) return;
+      dummy = new THREE.Object3D();
+      sharedGeo = {
+        fuel: new THREE.SphereGeometry(0.18, 12, 12),
+        neutron: new THREE.SphereGeometry(0.1, 10, 10),
+        flash: new THREE.SphereGeometry(0.35, 10, 10),
+        fragment: new THREE.SphereGeometry(0.14, 8, 8),
+        trail: new THREE.SphereGeometry(0.035, 4, 4)
+      };
+      sharedMat = {
+        neutron: new THREE.MeshStandardMaterial({
+          color: PHYSICS_COLORS.velocity, emissive: 0x14532d, emissiveIntensity: 0.7, metalness: 0.1, roughness: 0.3
+        }),
+        trail: new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.45 })
+      };
+    }
+
+    function disposeInstance(mesh) {
+      if (!mesh) return;
+      if (mesh.material && mesh.material !== sharedMat.neutron && mesh.material !== sharedMat.trail) {
+        mesh.material.dispose();
+      }
+    }
+
     function rebuildFuel() {
+      ensureSharedAssets();
       if (fuelMesh) {
         scene.remove(fuelMesh);
         fuelMesh.geometry.dispose();
         fuelMesh.material.dispose();
       }
       const n = state.density;
-      const geo = new THREE.SphereGeometry(0.18, 12, 12);
+      const geo = sharedGeo.fuel;
       const mat = new THREE.MeshStandardMaterial({
         color: PHYSICS_COLORS.fuel, emissive: 0x1e3a8a, emissiveIntensity: 0.35, metalness: 0.25, roughness: 0.35
       });
@@ -577,17 +672,14 @@
         // Drop oldest escaped-looking neutron
         const old = neutrons.shift();
         if (old) {
-          old.trail.forEach(t => trailGroup.remove(t));
+          old.trail.forEach(t => { trailGroup.remove(t); disposeInstance(t); });
           scene.remove(old.mesh);
+          disposeInstance(old.mesh);
           state.recentLost++;
         }
       }
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.1, 10, 10),
-        new THREE.MeshStandardMaterial({
-          color: PHYSICS_COLORS.velocity, emissive: 0x14532d, emissiveIntensity: 0.7, metalness: 0.1, roughness: 0.3
-        })
-      );
+      ensureSharedAssets();
+      const mesh = new THREE.Mesh(sharedGeo.neutron, sharedMat.neutron.clone());
       mesh.position.copy(pos);
       scene.add(mesh);
       neutrons.push({
@@ -616,9 +708,11 @@
       if (flashes.length >= MAX_FLASHES) {
         const f = flashes.shift();
         scene.remove(f.mesh);
+        disposeInstance(f.mesh);
       }
+      ensureSharedAssets();
       const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.35, 10, 10),
+        sharedGeo.flash,
         new THREE.MeshBasicMaterial({ color: PHYSICS_COLORS.energy, transparent: true, opacity: reduceMotion ? 0.35 : 0.85 })
       );
       mesh.position.copy(pos);
@@ -632,9 +726,11 @@
         if (fragments.length >= MAX_FRAGMENTS) {
           const f = fragments.shift();
           scene.remove(f.mesh);
+          disposeInstance(f.mesh);
         }
+        ensureSharedAssets();
         const mesh = new THREE.Mesh(
-          new THREE.SphereGeometry(0.14, 8, 8),
+          sharedGeo.fragment,
           new THREE.MeshStandardMaterial({ color: PHYSICS_COLORS.force, emissive: 0x7f1d1d, emissiveIntensity: 0.5 })
         );
         mesh.position.copy(pos);
@@ -671,7 +767,7 @@
         { x: 1.6, z: 0 }, { x: -0.2, z: 1.5 }, { x: 1.2, z: -1.3 }
       ];
       const rodBottom = VESSEL_H * 0.55 - insert * VESSEL_H * 0.55 - VESSEL_H * 0.35;
-      const rodTop = VESSEL_H * 0.55;
+      const rodTop = VESSEL_H * 0.55 * (1 - insert) + VESSEL_H * 0.35;
       if (pos.y < rodBottom || pos.y > rodTop) return false;
       for (const r of rods) {
         const dx = pos.x - r.x, dz = pos.z - r.z;
@@ -712,8 +808,9 @@
 
     function removeNeutron(idx) {
       const n = neutrons[idx];
-      n.trail.forEach(t => trailGroup.remove(t));
+      n.trail.forEach(t => { trailGroup.remove(t); disposeInstance(t); });
       scene.remove(n.mesh);
+      disposeInstance(n.mesh);
       neutrons.splice(idx, 1);
       state.recentLost++;
     }
@@ -771,15 +868,16 @@
 
         n.mesh.material.emissiveIntensity = n.thermal ? 0.95 : 0.45;
 
-        if (showTrails && Math.random() < 0.35) {
-          const tMesh = new THREE.Mesh(
-            new THREE.SphereGeometry(0.035, 4, 4),
-            new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.45 })
-          );
+        if (showTrails && Math.random() < (1 - Math.pow(1 - 0.35, dt * 60))) {
+          ensureSharedAssets();
+          const tMesh = new THREE.Mesh(sharedGeo.trail, sharedMat.trail);
           tMesh.position.copy(n.pos);
           trailGroup.add(tMesh);
           n.trail.push(tMesh);
-          if (n.trail.length > MAX_TRAIL_PER) trailGroup.remove(n.trail.shift());
+          if (n.trail.length > MAX_TRAIL_PER) {
+            const oldT = n.trail.shift();
+            trailGroup.remove(oldT);
+          }
         }
       }
 
@@ -787,12 +885,13 @@
         const f = fragments[i];
         f.age += dt;
         f.pos.addScaledVector(f.vel, dt * spd * 1.5);
-        f.vel.multiplyScalar(0.98);
+        f.vel.multiplyScalar(Math.pow(0.98, dt * 60));
         f.mesh.position.copy(f.pos);
         f.mesh.material.opacity = Math.max(0, 1 - f.age * 0.7);
         f.mesh.material.transparent = true;
         if (f.age > 1.4 || outsideVessel(f.pos)) {
           scene.remove(f.mesh);
+          disposeInstance(f.mesh);
           fragments.splice(i, 1);
         }
       }
@@ -805,12 +904,13 @@
         f.mesh.material.opacity = Math.max(0, (reduceMotion ? 0.35 : 0.85) - f.age * 1.8);
         if (f.age > 0.55) {
           scene.remove(f.mesh);
+          disposeInstance(f.mesh);
           flashes.splice(i, 1);
         }
       }
 
       // Generation window for k estimate & chart
-      state.genTimer += dt;
+      state.genTimer += dt * spd;
       if (state.genTimer >= state.genWindow) {
         state.genTimer = 0;
         const nNow = neutrons.length;
@@ -834,6 +934,7 @@
         }
         state.recentBorn = 0;
         state.recentLost = 0;
+        chartDirty = true;
 
         // Overheat: abstract supercritical warning (classroom-visible thresholds)
         state.overheat = (state.kEst != null && state.kEst > 1.2 && nNow >= 8)
@@ -844,8 +945,23 @@
       updateStatsUI();
     }
 
+    function fitChartCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = chartCanvas.getBoundingClientRect();
+      const w = Math.max(1, Math.round(rect.width));
+      const h = Math.max(1, Math.round(rect.height));
+      const tw = Math.round(w * dpr);
+      const th = Math.round(h * dpr);
+      if (chartCanvas.width !== tw || chartCanvas.height !== th) {
+        chartCanvas.width = tw;
+        chartCanvas.height = th;
+      }
+      gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w, h };
+    }
+
     function drawChart() {
-      const w = chartCanvas.width, h = chartCanvas.height;
+      const { w, h } = fitChartCanvas();
       gCtx.clearRect(0, 0, w, h);
       gCtx.fillStyle = '#ffffff';
       gCtx.fillRect(0, 0, w, h);
@@ -878,17 +994,30 @@
       gCtx.stroke();
 
       gCtx.fillStyle = '#334155'; gCtx.font = '12px Inter, sans-serif';
-      gCtx.fillText('gen →', w - m - 36, h - m + 16);
+      gCtx.fillText(t('chart.gen'), w - m - 48, h - m + 16);
       gCtx.fillStyle = '#16a34a'; gCtx.fillText('N', m + 6, m + 12);
       gCtx.fillStyle = '#d97706'; gCtx.fillText('E', m + 28, m + 12);
     }
 
+    function clearBurstTimers() {
+      burstTimers.forEach((id) => clearTimeout(id));
+      burstTimers = [];
+    }
+
     function clearDynamic() {
-      neutrons.forEach(n => { n.trail.forEach(t => trailGroup.remove(t)); scene.remove(n.mesh); });
+      neutrons.forEach(n => {
+        n.trail.forEach(t => { trailGroup.remove(t); disposeInstance(t); });
+        scene.remove(n.mesh);
+        disposeInstance(n.mesh);
+      });
       neutrons = [];
-      fragments.forEach(f => scene.remove(f.mesh)); fragments = [];
-      flashes.forEach(f => scene.remove(f.mesh)); flashes = [];
-      while (trailGroup.children.length) trailGroup.remove(trailGroup.children[0]);
+      fragments.forEach(f => { scene.remove(f.mesh); disposeInstance(f.mesh); }); fragments = [];
+      flashes.forEach(f => { scene.remove(f.mesh); disposeInstance(f.mesh); }); flashes = [];
+      while (trailGroup.children.length) {
+        const t = trailGroup.children[0];
+        trailGroup.remove(t);
+        disposeInstance(t);
+      }
     }
 
     function resetSim(keepSliders) {
@@ -904,7 +1033,9 @@
       state.rods = +document.getElementById('rodSlider').value;
       state.speed = +document.getElementById('speedSlider').value;
       syncSliderLabels();
+      clearBurstTimers();
       clearDynamic();
+      lastTs = null;
       state.fissions = 0;
       state.energyMeV = 0;
       state.generation = 0;
@@ -923,6 +1054,7 @@
       camTheta = defaultCam.theta; camPhi = defaultCam.phi; camRadius = defaultCam.radius;
       updateCameraFromSpherical();
       updateStatsUI();
+      chartDirty = true;
     }
 
     function applyPreset(name) {
@@ -941,7 +1073,7 @@
       if (p.autoFire) {
         fireNeutron();
         if (p.burst) {
-          for (let i = 1; i < p.burst; i++) setTimeout(fireNeutron, i * 120);
+          for (let i = 1; i < p.burst; i++) burstTimers.push(setTimeout(fireNeutron, i * 120));
         }
       }
     }
@@ -1023,12 +1155,13 @@
       updateModeratorVisual();
       setupCameraControls();
       updateCameraFromSpherical();
-      animate(performance.now());
+      requestAnimationFrame(animate);
     }
 
     function animate(ts) {
       requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      if (lastTs === null) lastTs = ts;
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
       lastTs = ts;
       if (!paused) stepPhysics(dt);
       else updateStatsUI();
@@ -1037,8 +1170,11 @@
       if (fuelMesh && !reduceMotion) {
         fuelMesh.material.emissiveIntensity = 0.3 + 0.08 * Math.sin(ts * 0.002);
       }
-      drawChart();
-      renderer.render(scene, camera);
+      if (chartDirty) {
+        drawChart();
+        chartDirty = false;
+      }
+      if (renderer && scene && camera) renderer.render(scene, camera);
     }
 
     // Bind controls
@@ -1046,10 +1182,12 @@
       state.density = +e.target.value;
       syncSliderLabels();
       // Live rebuild fuel count without clearing stats entirely — soft reset fuel packing
-      const keepStats = { fissions: state.fissions, energyMeV: state.energyMeV, generation: state.generation, kEst: state.kEst };
+      const keepStats = { fissions: state.fissions, energyMeV: state.energyMeV, generation: state.generation };
       clearDynamic();
       rebuildFuel();
       Object.assign(state, keepStats);
+      state.kEst = null;
+      state.overheat = false;
       updateStatsUI();
     });
     document.getElementById('modSlider').addEventListener('input', e => {
@@ -1072,6 +1210,7 @@
     document.getElementById('fireBtn').addEventListener('click', fireNeutron);
     document.getElementById('pauseBtn').addEventListener('click', () => {
       paused = !paused;
+      lastTs = null;
       updatePauseLabel();
     });
     document.getElementById('resetBtn').addEventListener('click', () => resetSim(false));
@@ -1081,15 +1220,16 @@
     document.getElementById('presetBomb').addEventListener('click', () => applyPreset('bomb'));
 
     window.addEventListener('resize', () => {
-      if (!camera) return;
+      if (!camera || !renderer || !container.offsetHeight) return;
       camera.aspect = container.offsetWidth / Math.max(container.offsetHeight, 1);
       camera.updateProjectionMatrix();
       renderer.setSize(container.offsetWidth, container.offsetHeight);
+      chartDirty = true;
     });
 
-    setLanguage(currentLang);
+    setLanguage(currentLang, false);
     syncSliderLabels();
-    initThree();
+    if (typeof THREE !== 'undefined') initThree();
     updateStatsUI();
 
     // Optional deep-link for demos / teacher links: #preset=runaway|reactor|single|bomb
