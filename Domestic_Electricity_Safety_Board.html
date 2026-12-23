@@ -17,17 +17,21 @@
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
     .glass { background: rgba(255,255,255,0.88); backdrop-filter: blur(10px); }
+    #boardHost { touch-action: none; }
+    #board3d { display: block; width: 100%; height: 100%; }
+    input[type="range"] { min-height: 44px; accent-color: #2563eb; }
   </style>
 </head>
 <body class="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 text-slate-800">
   <header class="max-w-7xl mx-auto px-4 py-4">
     <div class="flex items-center justify-between gap-3">
-      <a href="index.html" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700">
+      <a href="index.html#electricity" class="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700 min-h-[44px]">
         <span>←</span><span data-i18n="back">Back to Topics</span>
       </a>
       <div class="flex gap-2">
-        <button class="lang-btn px-3 py-1 rounded-lg text-sm bg-blue-600 text-white" data-lang="en" onclick="updateLanguage('en')">EN</button>
-        <button class="lang-btn px-3 py-1 rounded-lg text-sm text-slate-600 hover:bg-blue-100" data-lang="zh-hk" onclick="updateLanguage('zh-hk')">繁</button>
+        <button type="button" class="lang-btn px-3 py-2 rounded-lg text-sm bg-blue-600 text-white min-h-[44px]" data-lang="en" onclick="updateLanguage('en')">EN</button>
+        <button type="button" class="lang-btn px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-blue-100 min-h-[44px]" data-lang="zh-hk" onclick="updateLanguage('zh-hk')">繁</button>
+        <button type="button" class="lang-btn px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-blue-100 min-h-[44px]" data-lang="zh-cn" onclick="updateLanguage('zh-cn')">简</button>
       </div>
     </div>
   </header>
@@ -38,21 +42,26 @@
       <p class="mt-3 text-slate-600" data-i18n="subtitle">3D wiring-board animation for fuse, MCB, earth leakage and shock-risk scenarios.</p>
     </section>
 
-    <section class="mt-6 grid xl:grid-cols-[1.5fr_1fr] gap-5" sim-shell>
+    <section class="mt-6 grid xl:grid-cols-[1.5fr_1fr] gap-5 sim-shell">
       <article class="sim-viewport glass rounded-3xl border border-white/70 p-4">
-        <canvas id="board3d" data-gl-host width="1220" height="650" class="w-full rounded-2xl border border-slate-200 bg-slate-50"></canvas>
+        <div id="boardHost" class="relative h-[320px] sm:h-[420px] rounded-2xl overflow-hidden border border-slate-200 bg-slate-50" data-gl-host data-gl-topic="electricity">
+          <canvas id="board3d" width="1220" height="650" class="w-full h-full"></canvas>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button type="button" id="btn-pause-board" class="px-5 py-2.5 rounded-xl bg-slate-700 text-white font-semibold hover:bg-slate-800 transition-all min-h-[44px]" data-i18n="pause">Pause</button>
+        </div>
       </article>
 
       <aside class="sim-controls space-y-4">
         <div class="glass rounded-2xl border border-white/70 p-4">
           <h2 class="font-semibold text-slate-900 mb-3" data-i18n="controls">Control Panel</h2>
           <label class="block text-sm text-slate-700 mb-1" data-i18n="scenario">Scenario</label>
-          <select id="scenario" class="w-full rounded-lg border border-slate-300 px-3 py-2 mb-3 bg-white">
-            <option value="normal">Normal operation</option>
-            <option value="overload">Overload</option>
-            <option value="short">Live-neutral short</option>
-            <option value="leak-earth">Leakage with earth</option>
-            <option value="leak-no-earth">Leakage without earth</option>
+          <select id="scenario" class="w-full rounded-lg border border-slate-300 px-3 py-2 mb-3 bg-white min-h-[44px]">
+            <option value="normal" data-i18n="opt.normal">Normal operation</option>
+            <option value="overload" data-i18n="opt.overload">Overload</option>
+            <option value="short" data-i18n="opt.short">Live-neutral short</option>
+            <option value="leak-earth" data-i18n="opt.leakEarth">Leakage with earth</option>
+            <option value="leak-no-earth" data-i18n="opt.leakNoEarth">Leakage without earth</option>
           </select>
 
           <label class="block text-sm text-slate-700 mb-1"><span data-i18n="load">Load current demand (A)</span>: <span id="loadOut" class="font-semibold text-blue-600">12.0</span></label>
@@ -64,20 +73,20 @@
           <label class="block text-sm text-slate-700 mb-1"><span data-i18n="mcb">MCB rating (A)</span>: <span id="mcbOut" class="font-semibold text-blue-600">20</span></label>
           <input id="mcb" type="range" min="6" max="63" step="1" value="20" class="w-full accent-blue-600 mb-3" />
 
-          <label class="flex items-center gap-2 text-sm">
+          <label class="flex items-center gap-2 text-sm min-h-[44px]">
             <input id="earthConnected" type="checkbox" class="accent-blue-600" checked />
             <span data-i18n="earthConnected">Earth wire connected</span>
           </label>
-          <label class="flex items-center gap-2 text-sm mt-2">
+          <label class="flex items-center gap-2 text-sm mt-2 min-h-[44px]">
             <input id="touchingCase" type="checkbox" class="accent-blue-600" />
             <span data-i18n="touchingCase">Person touching case</span>
           </label>
 
           <div class="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" id="btn-preset-safe" class="py-2.5 rounded-xl bg-green-100 hover:bg-green-200 text-xs font-semibold text-green-800 transition hover:-translate-y-0.5" data-i18n="preset.safe">Safe demo</button>
-            <button type="button" id="btn-preset-shock" class="py-2.5 rounded-xl bg-red-100 hover:bg-red-200 text-xs font-semibold text-red-800 transition hover:-translate-y-0.5" data-i18n="preset.shock">Shock risk</button>
+            <button type="button" id="btn-preset-safe" class="py-2.5 rounded-xl bg-green-100 hover:bg-green-200 text-xs font-semibold text-green-800 transition hover:-translate-y-0.5 min-h-[44px]" data-i18n="preset.safe">Safe demo</button>
+            <button type="button" id="btn-preset-shock" class="py-2.5 rounded-xl bg-red-100 hover:bg-red-200 text-xs font-semibold text-red-800 transition hover:-translate-y-0.5 min-h-[44px]" data-i18n="preset.shock">Shock risk</button>
           </div>
-          <button type="button" id="btn-reset-board" class="mt-2 w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700 transition hover:-translate-y-0.5" data-i18n="reset">Reset</button>
+          <button type="button" id="btn-reset-board" class="mt-2 w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700 transition hover:-translate-y-0.5 min-h-[44px]" data-i18n="reset">Reset</button>
         </div>
 
         <div class="glass rounded-2xl border border-white/70 p-4 text-sm">
@@ -116,7 +125,7 @@
 
     const translations = {
       en: {
-        back: 'Back to Topics',
+        back: 'Back to Electromagnetism',
         title: 'Domestic Electricity Safety Trainer (3D)',
         subtitle: '3D wiring-board animation for fuse, MCB, earth leakage and shock-risk scenarios.',
         controls: 'Control Panel',
@@ -132,11 +141,31 @@
         touchVoltage: 'Case touch voltage',
         shockRisk: 'Shock risk',
         reset: 'Reset',
+        pause: 'Pause',
+        resume: 'Resume',
         'preset.safe': 'Safe demo',
-        'preset.shock': 'Shock risk'
+        'preset.shock': 'Shock risk',
+        'opt.normal': 'Normal operation',
+        'opt.overload': 'Overload',
+        'opt.short': 'Live-neutral short',
+        'opt.leakEarth': 'Leakage with earth',
+        'opt.leakNoEarth': 'Leakage without earth',
+        'trip.none': 'None',
+        'trip.fuse': 'Fuse',
+        'trip.mcb': 'MCB',
+        'trip.both': 'Fuse/MCB',
+        'risk.low': 'Low',
+        'risk.medium': 'Medium',
+        'risk.high': 'High',
+        'msg.normal': 'Normal supply path.',
+        'msg.short': 'Short circuit causes very high current.',
+        'msg.leakEarth': 'Earth wire drains leakage current.',
+        'msg.leakNoEarth': 'No earth path: case stays live. Shock current is only ~0.2 A, so a 13 A fuse does not blow.',
+        'msg.overload': 'Overload: current above normal usage.',
+        'msg.tripped': 'Protective device has opened the circuit. Steady current, touch voltage and sparks are zero.'
       },
       'zh-hk': {
-        back: '返回主題頁',
+        back: '返回電磁學',
         title: '家居用電安全訓練器（3D）',
         subtitle: '以 3D 配線板動畫展示保險絲、MCB、漏電與觸電風險情境。',
         controls: '控制面板',
@@ -152,108 +181,119 @@
         touchVoltage: '外殼觸碰電壓',
         shockRisk: '觸電風險',
         reset: '重設',
+        pause: '暫停',
+        resume: '繼續',
         'preset.safe': '安全示範',
-        'preset.shock': '觸電風險'
+        'preset.shock': '觸電風險',
+        'opt.normal': '正常運作',
+        'opt.overload': '過載',
+        'opt.short': '火線－中線短路',
+        'opt.leakEarth': '漏電且有地線',
+        'opt.leakNoEarth': '漏電但無地線',
+        'trip.none': '無',
+        'trip.fuse': '保險絲',
+        'trip.mcb': 'MCB',
+        'trip.both': '保險絲／MCB',
+        'risk.low': '低',
+        'risk.medium': '中',
+        'risk.high': '高',
+        'msg.normal': '正常供電路徑。',
+        'msg.short': '短路導致極大電流。',
+        'msg.leakEarth': '地線把漏電電流導走。',
+        'msg.leakNoEarth': '沒有地線回路，外殼帶電。觸電電流約 0.2 A，不會熔斷 13 A 保險絲。',
+        'msg.overload': '過載：電流超出正常使用。',
+        'msg.tripped': '保護裝置已斷開電路。穩態電流、觸碰電壓與火花均為零。'
+      },
+      'zh-cn': {
+        back: '返回电磁学',
+        title: '家居用电安全训练器（3D）',
+        subtitle: '以 3D 配线板动画展示保险丝、MCB、漏电与触电风险情境。',
+        controls: '控制面板',
+        scenario: '情境',
+        load: '负载需求电流 (A)',
+        fuse: '保险丝额定值 (A)',
+        mcb: 'MCB 额定值 (A)',
+        earthConnected: '已接驳地线',
+        touchingCase: '人体触碰外壳',
+        statusTitle: '安全状态',
+        lineCurrent: '线路电流',
+        tripDevice: '跳闸装置',
+        touchVoltage: '外壳触碰电压',
+        shockRisk: '触电风险',
+        reset: '重设',
+        pause: '暂停',
+        resume: '继续',
+        'preset.safe': '安全示范',
+        'preset.shock': '触电风险',
+        'opt.normal': '正常运作',
+        'opt.overload': '过载',
+        'opt.short': '火线－中线短路',
+        'opt.leakEarth': '漏电且有地线',
+        'opt.leakNoEarth': '漏电但无地线',
+        'trip.none': '无',
+        'trip.fuse': '保险丝',
+        'trip.mcb': 'MCB',
+        'trip.both': '保险丝／MCB',
+        'risk.low': '低',
+        'risk.medium': '中',
+        'risk.high': '高',
+        'msg.normal': '正常供电通路。',
+        'msg.short': '短路导致极大电流。',
+        'msg.leakEarth': '地线把漏电电流导走。',
+        'msg.leakNoEarth': '没有地线回路，外壳带电。触电电流约 0.2 A，不会熔断 13 A 保险丝。',
+        'msg.overload': '过载：电流超出正常使用。',
+        'msg.tripped': '保护装置已断开电路。稳态电流、触碰电压与火花均为零。'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
+
+    let currentLang = window.PhysicsI18n ? PhysicsI18n.get() : 'en';
+    function t(key) {
+      const bundle = window.PhysicsI18n
+        ? PhysicsI18n.resolve(translations, currentLang)
+        : (translations[currentLang] || translations.en || {});
+      if (bundle && bundle[key] !== undefined) return bundle[key];
+      return (translations.en && translations.en[key] !== undefined) ? translations.en[key] : key;
+    }
 
     const canvas = document.getElementById('board3d');
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf8fafc);
-    const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    camera.position.set(0, 9, 18);
-    camera.lookAt(0, 2.2, 0);
-
-    let camTheta = 0, camPhi = Math.acos(9 / Math.sqrt(9*9+18*18)), camRadius = Math.sqrt(9*9+18*18);
-    const defaultCam = { theta: camTheta, phi: camPhi, radius: camRadius };
+    const host = document.getElementById('boardHost');
+    let scene, camera, renderer;
+    let live, neutral, earth, fuseMesh, mcbMesh, caseMesh, person, spark, board;
+    let lineMatLive, lineMatNeutral, lineMatEarth;
+    let camTheta = 0, camPhi = Math.acos(9 / Math.sqrt(9 * 9 + 18 * 18)), camRadius = Math.sqrt(9 * 9 + 18 * 18);
+    const defaultCam = { theta: 0, phi: camPhi, radius: camRadius };
     let userInteracted = false;
     let liveEmissive = 0.55, neutralEmissive = 0.42, earthEmissive = 0.35;
+    let running = true;
+    let lastTs = null;
+    let rafId = null;
+    let pulse = 0;
+    const flowParticles = { live: [], neutral: [], earth: [] };
+    const CABLE_X0 = -8.6;
+    const CABLE_X1 = 4.45;
+
+    function damp(current, target, lambda, dt) {
+      return current + (target - current) * (1 - Math.exp(-lambda * dt));
+    }
 
     function updateCameraFromSpherical() {
+      if (!camera) return;
       camera.position.x = camRadius * Math.sin(camPhi) * Math.sin(camTheta);
       camera.position.y = camRadius * Math.cos(camPhi);
       camera.position.z = camRadius * Math.sin(camPhi) * Math.cos(camTheta);
       camera.lookAt(0, 2.2, 0);
     }
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-    const key = new THREE.DirectionalLight(0xffffff, 0.95);
-    key.position.set(12, 14, 10);
-    scene.add(key);
+    function makeCable(z, mat, x0, x1) {
+      const len = x1 - x0;
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, len, 20), mat);
+      mesh.rotation.z = Math.PI / 2;
+      mesh.position.set((x0 + x1) / 2, 2.05, z);
+      scene.add(mesh);
+      return mesh;
+    }
 
-    const board = new THREE.Mesh(
-      new THREE.BoxGeometry(22, 0.6, 10),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.95 })
-    );
-    board.position.y = 1.2;
-    scene.add(board);
-
-    const lineMatLive = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x220000 });
-    const lineMatNeutral = new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x001122 });
-    const lineMatEarth = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x001a08 });
-    const cableGeom = new THREE.CylinderGeometry(0.11, 0.11, 8.5, 20);
-
-    const live = new THREE.Mesh(cableGeom, lineMatLive);
-    live.rotation.z = Math.PI / 2;
-    live.position.set(0, 2.05, -2.6);
-    scene.add(live);
-
-    const neutral = new THREE.Mesh(cableGeom, lineMatNeutral);
-    neutral.rotation.z = Math.PI / 2;
-    neutral.position.set(0, 2.05, 0);
-    scene.add(neutral);
-
-    const earth = new THREE.Mesh(cableGeom, lineMatEarth);
-    earth.rotation.z = Math.PI / 2;
-    earth.position.set(0, 2.05, 2.6);
-    scene.add(earth);
-
-    const fuseMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(2.1, 1.35, 1.15),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
-    );
-    fuseMesh.position.set(-5.8, 2.35, -2.6);
-    scene.add(fuseMesh);
-
-    const mcbMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 1.35, 1.15),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
-    );
-    mcbMesh.position.set(-2.1, 2.35, -2.6);
-    scene.add(mcbMesh);
-
-    const caseMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(4.7, 3.4, 2.8),
-      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75, metalness: 0.2 })
-    );
-    caseMesh.position.set(6.8, 2.8, -0.2);
-    scene.add(caseMesh);
-
-    const person = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 2.2, 16), new THREE.MeshStandardMaterial({ color: 0x111827 }));
-    body.position.y = 2;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
-    head.position.y = 3.5;
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.25, 12), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
-    arm.rotation.z = -0.95;
-    arm.position.set(0.65, 2.35, 0);
-    person.add(body, head, arm);
-    person.position.set(10.2, 0.8, -0.2);
-    person.visible = false;
-    scene.add(person);
-
-    const spark = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 12, 12),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x7c2d12, emissiveIntensity: 0.7 })
-    );
-    spark.position.set(8.95, 2.55, -0.2);
-    spark.visible = false;
-    scene.add(spark);
-
-    // Flowing current particles on live / neutral / earth
-    const flowParticles = { live: [], neutral: [], earth: [] };
     function makeCableParticles(color, z, bag) {
       const geo = new THREE.SphereGeometry(0.09, 10, 10);
       const mat = new THREE.MeshBasicMaterial({ color });
@@ -265,11 +305,90 @@
         bag.push(m);
       }
     }
-    makeCableParticles(0xdc2626, -2.6, flowParticles.live);
-    makeCableParticles(0x2563eb, 0, flowParticles.neutral);
-    makeCableParticles(0x16a34a, 2.6, flowParticles.earth);
 
-    let pulse = 0;
+    function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xf8fafc);
+      camera = new THREE.PerspectiveCamera(46, 1, 0.1, 200);
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      camera.position.set(0, 9, 18);
+      camera.lookAt(0, 2.2, 0);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      const key = new THREE.DirectionalLight(0xffffff, 0.95);
+      key.position.set(12, 14, 10);
+      scene.add(key);
+
+      board = new THREE.Mesh(
+        new THREE.BoxGeometry(22, 0.6, 10),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.95 })
+      );
+      board.position.y = 1.2;
+      scene.add(board);
+
+      lineMatLive = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x220000 });
+      lineMatNeutral = new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x001122 });
+      lineMatEarth = new THREE.MeshStandardMaterial({ color: 0x16a34a, emissive: 0x001a08 });
+
+      live = makeCable(-2.6, lineMatLive, CABLE_X0, CABLE_X1);
+      neutral = makeCable(0, lineMatNeutral, CABLE_X0, CABLE_X1);
+      earth = makeCable(2.6, lineMatEarth, CABLE_X0, CABLE_X1);
+
+      fuseMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 1.35, 1.15),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+      );
+      fuseMesh.position.set(-5.8, 2.35, -2.6);
+      scene.add(fuseMesh);
+
+      mcbMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 1.35, 1.15),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+      );
+      mcbMesh.position.set(-2.1, 2.35, -2.6);
+      scene.add(mcbMesh);
+
+      caseMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(4.7, 3.4, 2.8),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.75, metalness: 0.2 })
+      );
+      caseMesh.position.set(6.8, 2.8, -0.2);
+      scene.add(caseMesh);
+
+      person = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 2.2, 16), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+      body.position.y = 2;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 16), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      head.position.y = 3.5;
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.25, 12), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+      arm.rotation.z = 0.95;
+      arm.position.set(-0.65, 2.35, 0);
+      person.add(body, head, arm);
+      person.position.set(10.2, 0.8, -0.2);
+      person.visible = false;
+      scene.add(person);
+
+      spark = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x7c2d12, emissiveIntensity: 0.7 })
+      );
+      spark.position.set(8.95, 2.55, -0.2);
+      spark.visible = false;
+      scene.add(spark);
+
+      makeCableParticles(0xdc2626, -2.6, flowParticles.live);
+      makeCableParticles(0x2563eb, 0, flowParticles.neutral);
+      makeCableParticles(0x16a34a, 2.6, flowParticles.earth);
+
+      if (window.PhysicsGlOverlay && PhysicsGlOverlay.ready) PhysicsGlOverlay.ready();
+      resizeRenderer();
+      return true;
+    }
 
     function applyScenario() {
       const s = controls.scenario.value;
@@ -299,49 +418,66 @@
       const touch = controls.touchingCase.checked;
       const scenario = controls.scenario.value;
 
-      let current = load;
+      let prospective = load;
       let touchV = 0;
       let trip = 'None';
       let risk = 'Low';
-      let msgEn = 'Normal supply path.';
-      let msgHk = '正常供電路徑。';
+      let msgKey = 'msg.normal';
 
       const leakage = scenario === 'leak-earth' || scenario === 'leak-no-earth';
       const short = scenario === 'short';
+      const SHOCK_I = 0.2;
 
       if (short) {
-        current = load + 120;
-        msgEn = 'Short circuit causes very high current.';
-        msgHk = '短路導致極大電流。';
+        prospective = load + 120;
+        msgKey = 'msg.short';
       } else if (leakage) {
         if (earthConnected) {
-          current = load + 26;
+          prospective = load + 26;
           touchV = 22;
-          msgEn = 'Earth wire drains leakage current.';
-          msgHk = '地線把漏電電流導走。';
+          msgKey = 'msg.leakEarth';
         } else {
-          current = load + 4;
+          // Human shock current is ~0.1–0.2 A and does not blow a 13 A fuse.
+          prospective = load + SHOCK_I;
           touchV = 220;
-          msgEn = 'No earth path, case can stay live.';
-          msgHk = '沒有地線回路，外殼可帶電。';
+          msgKey = 'msg.leakNoEarth';
         }
       } else if (scenario === 'overload') {
-        current = load;
-        msgEn = 'Overload: current above normal usage.';
-        msgHk = '過載：電流超出正常使用。';
+        prospective = load;
+        msgKey = 'msg.overload';
       }
 
-      if (current > fuse || current > mcb) {
-        if (current > fuse && fuse <= mcb) trip = 'Fuse';
-        else if (current > mcb && mcb < fuse) trip = 'MCB';
+      if (prospective > fuse || prospective > mcb) {
+        if (prospective > fuse && fuse <= mcb) trip = 'Fuse';
+        else if (prospective > mcb && mcb < fuse) trip = 'MCB';
         else trip = 'Fuse/MCB';
       }
 
-      if (touch && touchV > 150) risk = 'High';
-      else if (touch && touchV > 30) risk = 'Medium';
+      const tripped = trip !== 'None';
+      const current = tripped ? 0 : prospective;
+      if (tripped) {
+        touchV = 0;
+        msgKey = 'msg.tripped';
+      }
+
+      if (!tripped && touch && touchV > 150) risk = 'High';
+      else if (!tripped && touch && touchV > 30) risk = 'Medium';
       else risk = 'Low';
 
-      return { current, touchV, trip, risk, msgEn, msgHk, leakage, short, earthConnected, touch };
+      return { current, prospective, touchV, trip, risk, msgKey, leakage, short, earthConnected, touch, tripped };
+    }
+
+    function tripLabel(trip) {
+      if (trip === 'Fuse') return t('trip.fuse');
+      if (trip === 'MCB') return t('trip.mcb');
+      if (trip === 'Fuse/MCB') return t('trip.both');
+      return t('trip.none');
+    }
+
+    function riskLabel(risk) {
+      if (risk === 'High') return t('risk.high');
+      if (risk === 'Medium') return t('risk.medium');
+      return t('risk.low');
     }
 
     function updateOutputs() {
@@ -349,101 +485,124 @@
       out.loadOut.textContent = Number(controls.load.value).toFixed(1);
       out.fuseOut.textContent = Number(controls.fuse.value).toFixed(0);
       out.mcbOut.textContent = Number(controls.mcb.value).toFixed(0);
-      out.lineCurrentOut.textContent = `${d.current.toFixed(1)} A`;
-      out.tripOut.textContent = d.trip;
-      out.touchVOut.textContent = `${d.touchV.toFixed(0)} V`;
-      out.riskOut.textContent = d.risk;
-
-      const zh = document.documentElement.lang === 'zh-HK';
-      out.statusMsg.textContent = zh ? d.msgHk : d.msgEn;
+      out.lineCurrentOut.textContent = d.current.toFixed(1) + ' A';
+      out.tripOut.textContent = tripLabel(d.trip);
+      out.touchVOut.textContent = d.touchV.toFixed(0) + ' V';
+      out.riskOut.textContent = riskLabel(d.risk);
+      out.statusMsg.textContent = t(d.msgKey);
 
       if (d.risk === 'High') out.riskOut.className = 'font-semibold text-red-600';
       else if (d.risk === 'Medium') out.riskOut.className = 'font-semibold text-amber-600';
       else out.riskOut.className = 'font-semibold text-green-600';
 
+      if (!scene) return;
       earth.visible = d.earthConnected;
       person.visible = d.touch;
-      spark.visible = d.touch && d.touchV > 30;
-      liveEmissive = d.trip === 'None' ? 0.55 : 0.12;
-      neutralEmissive = d.trip === 'None' ? 0.42 : 0.08;
-      earthEmissive = d.earthConnected ? (d.leakage ? 0.8 : 0.35) : 0.06;
-      fuseMesh.material.color.set(d.trip.includes('Fuse') ? 0xef4444 : 0x334155);
-      mcbMesh.material.color.set(d.trip.includes('MCB') ? 0xef4444 : 0x334155);
+      spark.visible = !d.tripped && d.touch && d.touchV > 30;
+      liveEmissive = d.tripped ? 0.12 : 0.55;
+      neutralEmissive = d.tripped ? 0.08 : 0.42;
+      earthEmissive = d.earthConnected ? ((d.leakage && !d.tripped) ? 0.8 : 0.35) : 0.06;
+      fuseMesh.material.color.set(d.trip.indexOf('Fuse') >= 0 ? 0xef4444 : 0x334155);
+      mcbMesh.material.color.set(d.trip.indexOf('MCB') >= 0 ? 0xef4444 : 0x334155);
       caseMesh.material.emissive.set(d.touchV > 150 ? 0x7c2d12 : d.touchV > 20 ? 0x78350f : 0x000000);
       caseMesh.material.emissiveIntensity = d.touchV > 0 ? 0.5 : 0;
 
-      // Particle visibility
-      const flowing = d.trip === 'None';
+      const flowing = !d.tripped;
       flowParticles.live.forEach((p) => { p.visible = flowing; });
       flowParticles.neutral.forEach((p) => { p.visible = flowing; });
-      flowParticles.earth.forEach((p) => { p.visible = d.earthConnected && (d.leakage || flowing); });
+      flowParticles.earth.forEach((p) => { p.visible = d.earthConnected && d.leakage && flowing; });
     }
 
     function resizeRenderer() {
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
+      if (!renderer || !camera || !host) return;
+      const rect = host.getBoundingClientRect();
       const w = Math.floor(rect.width);
       const h = Math.floor(rect.height);
-      if (canvas.width !== w || canvas.height !== h) {
+      if (w <= 0 || h <= 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(dpr);
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
       }
     }
 
-    function animate() {
-      resizeRenderer();
-      pulse += 0.06;
-
-      if (!userInteracted) {
-        camTheta += 0.0018;
-        updateCameraFromSpherical();
-      } else {
-        board.rotation.y += (0 - board.rotation.y) * 0.08;
-      }
-      if (!userInteracted) {
-        board.rotation.y = Math.sin(pulse * 0.25) * 0.08;
-      }
-
-      // Lerp cable glow
-      lineMatLive.emissiveIntensity += (liveEmissive - lineMatLive.emissiveIntensity) * 0.08;
-      lineMatNeutral.emissiveIntensity += (neutralEmissive - lineMatNeutral.emissiveIntensity) * 0.08;
-      lineMatEarth.emissiveIntensity += (earthEmissive - lineMatEarth.emissiveIntensity) * 0.08;
-
-      spark.scale.setScalar(0.8 + Math.abs(Math.sin(pulse * 6)) * 1.2);
-
-      const speed = 0.01 + Number(controls.load.value) * 0.00025;
-      const updateBag = (arr) => {
-        arr.forEach((p) => {
-          if (!p.visible) return;
-          p.userData.t = (p.userData.t + speed) % 1;
-          p.position.set(-4.2 + p.userData.t * 8.4, 2.35, p.userData.z);
-        });
-      };
-      updateBag(flowParticles.live);
-      updateBag(flowParticles.neutral);
-      updateBag(flowParticles.earth);
-
-      renderer.render(scene, camera);
-      requestAnimationFrame(animate);
+    function placeParticle(p, reverse) {
+      const span = CABLE_X1 - CABLE_X0;
+      const u = reverse ? (1 - p.userData.t) : p.userData.t;
+      p.position.set(CABLE_X0 + u * span, 2.35, p.userData.z);
     }
 
-    function updateLanguage(lang) {
-      (window.PhysicsI18n ? PhysicsI18n.set(lang) : localStorage.setItem('preferred_language', lang));
+    function animate(ts) {
+      rafId = requestAnimationFrame(animate);
+      if (!renderer) return;
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+      lastTs = ts;
+
+      if (running) {
+        pulse += dt;
+        if (!userInteracted) {
+          camTheta += 0.11 * dt;
+          updateCameraFromSpherical();
+          board.rotation.y = Math.sin(pulse * 0.9) * 0.08;
+        } else {
+          board.rotation.y = damp(board.rotation.y, 0, 5, dt);
+        }
+        lineMatLive.emissiveIntensity = damp(lineMatLive.emissiveIntensity, liveEmissive, 5, dt);
+        lineMatNeutral.emissiveIntensity = damp(lineMatNeutral.emissiveIntensity, neutralEmissive, 5, dt);
+        lineMatEarth.emissiveIntensity = damp(lineMatEarth.emissiveIntensity, earthEmissive, 5, dt);
+        spark.scale.setScalar(0.8 + Math.abs(Math.sin(pulse * 10)) * 1.2);
+
+        const speed = (0.35 + Number(controls.load.value) * 0.012) * dt;
+        const stepBag = (arr, reverse) => {
+          arr.forEach((p) => {
+            if (!p.visible) return;
+            p.userData.t = (p.userData.t + speed) % 1;
+            placeParticle(p, reverse);
+          });
+        };
+        stepBag(flowParticles.live, false);
+        stepBag(flowParticles.neutral, true);
+        stepBag(flowParticles.earth, true);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    function syncPauseBtn() {
+      const btn = document.getElementById('btn-pause-board');
+      btn.textContent = running ? t('pause') : t('resume');
+    }
+
+    function updateLanguage(lang, persist) {
+      if (persist === undefined) persist = true;
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist) {
+        if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+        else {
+          try { localStorage.setItem('preferred_language', currentLang); } catch (e) { /* ignore */ }
+        }
+      }
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
-        const text = translations[lang] && translations[lang][key];
+        const text = t(key);
         if (text) el.textContent = text;
       });
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+      document.documentElement.lang = window.PhysicsI18n
+        ? PhysicsI18n.htmlLang(currentLang)
+        : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('.lang-btn').forEach((btn) => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
         btn.classList.toggle('text-slate-600', !active);
       });
+      syncPauseBtn();
       updateOutputs();
     }
+    window.updateLanguage = updateLanguage;
 
     controls.scenario.addEventListener('change', () => { userInteracted = true; applyScenario(); updateOutputs(); });
     Object.values(controls).forEach((ctrl) => ctrl.addEventListener('input', () => { userInteracted = true; updateOutputs(); }));
@@ -463,7 +622,9 @@
       updateOutputs();
     };
     document.getElementById('btn-reset-board').onclick = () => {
-      userInteracted = true;
+      userInteracted = false;
+      running = true;
+      lastTs = null;
       controls.scenario.value = 'normal';
       controls.fuse.value = 13;
       controls.mcb.value = 20;
@@ -473,10 +634,15 @@
       camPhi = defaultCam.phi;
       camRadius = defaultCam.radius;
       updateCameraFromSpherical();
+      syncPauseBtn();
       updateOutputs();
     };
+    document.getElementById('btn-pause-board').onclick = () => {
+      running = !running;
+      lastTs = null;
+      syncPauseBtn();
+    };
 
-    // Camera drag + touch
     let isCamDrag = false, startX, startY, lastTouchDist = null, lastTouchX = null, lastTouchY = null;
     canvas.addEventListener('mousedown', (e) => {
       isCamDrag = true;
@@ -534,14 +700,20 @@
     }, { passive: false });
     canvas.addEventListener('touchend', () => { lastTouchX = lastTouchY = lastTouchDist = null; });
 
+    window.addEventListener('resize', resizeRenderer);
+
     applyScenario();
+    if (window.PhysicsGlOverlay && PhysicsGlOverlay.guard) {
+      PhysicsGlOverlay.guard(initThree);
+    } else {
+      initThree();
+    }
     updateOutputs();
-    updateLanguage((window.PhysicsI18n ? PhysicsI18n.get() : 'en'));
+    updateLanguage(currentLang, false);
     updateCameraFromSpherical();
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
   </script>
 
-    <!-- Practice Questions Widget -->
     <script src="practice_questions.js"></script>
     <script src="practice_questions_data.js"></script>
     <script>initPracticeQuestions('domestic_electricity');</script>
