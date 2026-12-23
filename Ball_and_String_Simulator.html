@@ -13,9 +13,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
-    #three-container { width: 100%; height: 480px; cursor: grab; touch-action: none; }
+    #three-container { width: 100%; height: min(480px, 62vh); cursor: grab; touch-action: none; }
     #three-container:active { cursor: grabbing; }
     .glass { background: rgba(255,255,255,0.85); backdrop-filter: blur(12px); }
+    input[type="range"] { min-height: 44px; }
   </style>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-RJQ61GJDVS"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-RJQ61GJDVS');</script>
@@ -54,7 +55,7 @@
               <label class="font-medium text-slate-600" data-i18n="controls.radius">Radius R (m)</label>
               <span id="val-radius" class="font-mono font-bold text-blue-600">2.0</span>
             </div>
-            <input id="slider-radius" type="range" min="1" max="4" step="0.1" value="2" class="w-full accent-blue-600">
+            <input id="slider-radius" type="range" min="1" max="4" step="0.1" value="2" class="w-full accent-blue-600 min-h-[44px]">
           </div>
 
           <div>
@@ -62,7 +63,7 @@
               <label class="font-medium text-slate-600" data-i18n="controls.omega">Angular speed ω (rad/s)</label>
               <span id="val-omega" class="font-mono font-bold text-green-600">1.5</span>
             </div>
-            <input id="slider-omega" type="range" min="0.3" max="4" step="0.1" value="1.5" class="w-full accent-green-600">
+            <input id="slider-omega" type="range" min="0.3" max="4" step="0.1" value="1.5" class="w-full accent-green-600 min-h-[44px]">
           </div>
 
           <div>
@@ -70,7 +71,7 @@
               <label class="font-medium text-slate-600" data-i18n="controls.mass">Mass m (kg)</label>
               <span id="val-mass" class="font-mono font-bold text-slate-700">1.0</span>
             </div>
-            <input id="slider-mass" type="range" min="0.2" max="5" step="0.1" value="1" class="w-full accent-blue-600">
+            <input id="slider-mass" type="range" min="0.2" max="5" step="0.1" value="1" class="w-full accent-blue-600 min-h-[44px]">
           </div>
 
           <div class="grid grid-cols-2 gap-2">
@@ -102,7 +103,7 @@
             <span class="px-3 py-1 rounded-full bg-white/90 backdrop-blur text-xs font-medium text-green-600" data-i18n="legend.vel">v — Tangential</span>
             <span class="px-3 py-1 rounded-full bg-white/90 backdrop-blur text-xs font-medium text-purple-600" data-i18n="legend.acc">a — Centripetal</span>
           </div>
-          <div class="absolute bottom-4 right-4 bg-gray-900/80 backdrop-blur text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint.camera">Drag to rotate • Scroll / pinch to zoom</div>
+          <div class="absolute bottom-4 right-4 hidden sm:block bg-gray-900/80 backdrop-blur text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint.camera">Drag to rotate • Scroll / pinch to zoom</div>
         </div>
       </div>
     </div>
@@ -167,33 +168,38 @@
       return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[key] : translations[currentLang]?.[key]) ?? translations.en?.[key] ?? key;
     }
 
-    function setLanguage(lang) {
-      currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' || lang === 'zh' ? 'zh-HK' : lang === 'zh-cn' || lang === 'cn' ? 'zh-CN' : 'en');
+    function setLanguage(lang, persist = true) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist && window.PhysicsI18n) PhysicsI18n.set(currentLang);
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
-        const val = (window.PhysicsI18n ? PhysicsI18n.resolve(translations, lang)[key] : translations[lang]?.[key]);
+        const val = t(key);
         if (val) el.textContent = val;
       });
       document.querySelectorAll('.lang-btn').forEach((btn) => {
-        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', active);
         btn.classList.toggle('text-white', active);
       });
+      const pauseBtn = document.getElementById('btn-pause');
+      if (pauseBtn) pauseBtn.textContent = t(state.paused ? 'controls.resume' : 'controls.pause');
       updateReadouts();
     }
 
     const state = {
       radius: 2, omega: 1.5, mass: 1,
       angle: 0, released: false, paused: false,
-      pos: new THREE.Vector3(2, 0.15, 0),
-      vel: new THREE.Vector3(0, 0, 0)
+      pos: null,
+      vel: null
     };
     const defaults = { radius: 2, omega: 1.5, mass: 1 };
 
     let scene, camera, renderer, ball, stringLine, peg;
-    let forceArrow, velArrow, accArrow, trailLine, orbitRing;
+    let forceArrow, velArrow, accArrow, trailLine, orbitRing, orbitRingMat;
     let trailPts = [];
+    let lastTs = null;
+    let rafId = null;
     const container = document.getElementById('three-container');
 
     let isCameraDrag = false, startCamX, startCamY;
@@ -269,13 +275,20 @@
     }
 
     function initThree() {
+      if (typeof THREE === 'undefined') {
+        if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+        return false;
+      }
+      state.pos = new THREE.Vector3(2, 0.22, 0);
+      state.vel = new THREE.Vector3(0, 0, state.radius * state.omega);
+
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0xf1f5f9);
 
-      camera = new THREE.PerspectiveCamera(45, container.offsetWidth / container.offsetHeight, 0.1, 200);
+      camera = new THREE.PerspectiveCamera(45, container.offsetWidth / Math.max(1, container.offsetHeight), 0.1, 200);
       renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(container.offsetWidth, container.offsetHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.shadowMap.enabled = true;
       container.appendChild(renderer.domElement);
 
@@ -317,7 +330,8 @@
       scene.add(stringLine);
 
       const ringGeo = new THREE.RingGeometry(state.radius - 0.02, state.radius + 0.02, 96);
-      orbitRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xcbd5e1, side: THREE.DoubleSide, transparent: true, opacity: 0.5 }));
+      orbitRingMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1, side: THREE.DoubleSide, transparent: true, opacity: 0.5 });
+      orbitRing = new THREE.Mesh(ringGeo, orbitRingMat);
       orbitRing.rotation.x = -Math.PI / 2;
       orbitRing.position.y = 0.12;
       scene.add(orbitRing);
@@ -335,21 +349,33 @@
 
       updateCameraFromSpherical();
       setupCameraControls();
-      animate();
+      lastTs = null;
+      rafId = requestAnimationFrame(animate);
+      return true;
     }
 
     function syncOrbitRing() {
+      if (!orbitRing || !scene) return;
       scene.remove(orbitRing);
-      orbitRing.geometry.dispose();
+      if (orbitRing.geometry) orbitRing.geometry.dispose();
       const ringGeo = new THREE.RingGeometry(state.radius - 0.02, state.radius + 0.02, 96);
-      orbitRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xcbd5e1, side: THREE.DoubleSide, transparent: true, opacity: 0.5 }));
+      orbitRing = new THREE.Mesh(ringGeo, orbitRingMat);
       orbitRing.rotation.x = -Math.PI / 2;
       orbitRing.position.y = 0.12;
       scene.add(orbitRing);
     }
 
+    function refreshCircularVelocity() {
+      if (state.released || !state.vel || !state.pos) return;
+      state.vel.set(
+        -state.radius * state.omega * Math.sin(state.angle),
+        0,
+        state.radius * state.omega * Math.cos(state.angle)
+      );
+    }
+
     function updateReadouts() {
-      const v = state.radius * state.omega;
+      const v = state.released && state.vel ? state.vel.length() : state.radius * state.omega;
       const a = state.omega * state.omega * state.radius;
       const F = state.mass * a;
       document.getElementById('out-v').textContent = `${v.toFixed(2)} m/s`;
@@ -385,11 +411,12 @@
       trailLine.geometry.attributes.position.needsUpdate = true;
     }
 
-    let lastTs = performance.now();
     function animate(ts) {
-      requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (ts - lastTs) / 1000) || 0.016;
+      rafId = requestAnimationFrame(animate);
+      if (lastTs === null) { lastTs = ts; return; }
+      const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
       lastTs = ts;
+      if (!renderer || !scene || !camera || !state.pos) return;
 
       if (!state.paused) {
         if (!state.released) {
@@ -399,11 +426,7 @@
             0.22,
             state.radius * Math.sin(state.angle)
           );
-          state.vel.set(
-            -state.radius * state.omega * Math.sin(state.angle),
-            0,
-            state.radius * state.omega * Math.cos(state.angle)
-          );
+          refreshCircularVelocity();
         } else {
           state.pos.addScaledVector(state.vel, dt);
         }
@@ -413,12 +436,9 @@
       ball.position.copy(state.pos);
 
       const positions = stringLine.geometry.attributes.position;
-      if (!stringLine.geometry.attributes.position || stringLine.geometry.attributes.position.count < 2) {
-        stringLine.geometry.setFromPoints([new THREE.Vector3(0, 0.35, 0), state.pos.clone()]);
-      } else {
-        const pts = [new THREE.Vector3(0, 0.35, 0), state.pos.clone()];
-        stringLine.geometry.setFromPoints(pts);
-      }
+      positions.setXYZ(0, 0, 0.35, 0);
+      positions.setXYZ(1, state.pos.x, state.pos.y, state.pos.z);
+      positions.needsUpdate = true;
       stringLine.visible = !state.released;
 
       const origin = state.pos.clone();
@@ -459,6 +479,9 @@
             syncOrbitRing();
             state.pos.set(state.radius * Math.cos(state.angle), 0.22, state.radius * Math.sin(state.angle));
           }
+          if ((key === 'radius' || key === 'omega') && !state.released) {
+            refreshCircularVelocity();
+          }
           updateReadouts();
         });
       });
@@ -471,10 +494,11 @@
       state.angle = 0;
       state.released = false;
       state.paused = false;
-      state.pos.set(state.radius, 0.22, 0);
-      state.vel.set(0, 0, state.radius * state.omega);
+      if (state.pos) state.pos.set(state.radius, 0.22, 0);
+      if (state.vel) state.vel.set(0, 0, state.radius * state.omega);
+      lastTs = null;
       trailPts = [];
-      trailLine.geometry.setDrawRange(0, 0);
+      if (trailLine) trailLine.geometry.setDrawRange(0, 0);
       document.getElementById('slider-radius').value = state.radius;
       document.getElementById('slider-omega').value = state.omega;
       document.getElementById('slider-mass').value = state.mass;
@@ -485,30 +509,37 @@
       document.getElementById('btn-pause').textContent = t('controls.pause');
       syncOrbitRing();
       theta = 0.55; phi = 1.05; radiusCam = 9;
-      updateCameraFromSpherical();
+      if (camera) updateCameraFromSpherical();
       updateReadouts();
     }
 
     document.getElementById('btn-release').addEventListener('click', () => {
       if (state.released) return;
+      if (!state.pos) return;
       state.released = true;
       document.getElementById('btn-release').disabled = true;
       trailPts = [state.pos.clone()];
     });
     document.getElementById('btn-pause').addEventListener('click', () => {
       state.paused = !state.paused;
+      lastTs = null;
       document.getElementById('btn-pause').textContent = t(state.paused ? 'controls.resume' : 'controls.pause');
     });
     document.getElementById('btn-reset').addEventListener('click', resetSim);
 
     window.addEventListener('resize', () => {
-      camera.aspect = container.offsetWidth / container.offsetHeight;
+      if (!camera || !renderer) return;
+      const w = container.offsetWidth;
+      const h = container.offsetHeight;
+      if (w <= 0 || h <= 0) return;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.offsetWidth, container.offsetHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h);
     });
 
     bindSliders();
-    setLanguage(currentLang);
+    setLanguage(currentLang, false);
     try {
       if (window.PhysicsGlOverlay && !PhysicsGlOverlay.checkThree()) {
         /* overlay already showing */

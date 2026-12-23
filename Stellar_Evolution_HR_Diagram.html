@@ -47,6 +47,7 @@
             appearance: none;
             width: 100%;
             height: 8px;
+            min-height: 44px;
             border-radius: 4px;
             background: #d1d5db;
             outline: none;
@@ -89,6 +90,7 @@
                 <button id="explain-btn" class="px-3 py-2 min-h-[44px] rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 hover:-translate-y-0.5 transition-all shadow-sm" data-i18n="modal.open">Explain</button>
                 <div class="flex gap-1 bg-slate-100 p-1 rounded-lg">
                     <button onclick="setLanguage('zh-hk')" class="lang-btn px-3 py-2 rounded-md text-xs font-medium transition hover:bg-white" data-lang="zh-hk">繁</button>
+                    <button onclick="setLanguage('zh-cn')" class="lang-btn px-3 py-2 rounded-md text-xs font-medium transition hover:bg-white" data-lang="zh-cn">简</button>
                     <button onclick="setLanguage('en')" class="lang-btn px-3 py-2 rounded-md text-xs font-medium transition hover:bg-white bg-white shadow-sm text-blue-600" data-lang="en">EN</button>
                 </div>
             </div>
@@ -205,7 +207,7 @@
                 <div class="relative">
                     <div id="three-container" data-gl-host></div>
                     <div class="absolute top-3 left-3 bg-slate-900/75 text-white text-xs font-semibold px-3 py-1 rounded-full pointer-events-none" data-i18n="three.title">3D star (colour ← T, size ← R)</div>
-                    <div class="absolute bottom-3 right-3 bg-slate-900/80 backdrop-blur text-white px-5 py-3 rounded-full text-sm pointer-events-none" data-i18n="three.hint">Drag to rotate • pinch / scroll to zoom</div>
+                    <div class="absolute bottom-3 right-3 hidden sm:block bg-slate-900/80 backdrop-blur text-white px-5 py-3 rounded-full text-sm pointer-events-none" data-i18n="three.hint">Drag to rotate • pinch / scroll to zoom</div>
                     <div class="absolute bottom-3 left-3 flex flex-wrap gap-2 text-[11px] pointer-events-none">
                         <span class="bg-white/90 text-amber-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.temp">Temperature $T$</span>
                         <span class="bg-white/90 text-red-600 px-2 py-1 rounded-full font-semibold" data-i18n="legend.radius">Radius $R$</span>
@@ -213,10 +215,14 @@
                     </div>
                 </div>
 
-                <div class="bg-white p-4 rounded-xl border border-slate-200 h-[380px] relative">
-                    <h3 class="text-sm font-bold text-slate-500 absolute top-3 left-4 z-10" data-i18n="hr.title">Hertzsprung–Russell diagram</h3>
-                    <p class="text-[11px] text-slate-400 absolute top-3 right-4 z-10" data-i18n="hr.axes">$T$ → cooler right · $\log L$ up</p>
-                    <canvas id="hr-canvas"></canvas>
+                <div class="bg-white p-4 rounded-xl border border-slate-200">
+                    <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+                        <h3 class="text-sm font-bold text-slate-500" data-i18n="hr.title">Hertzsprung–Russell diagram</h3>
+                        <p class="text-[11px] text-slate-400" data-i18n="hr.axes">$T$ → cooler right · $\log L$ up</p>
+                    </div>
+                    <div id="hr-wrap" class="relative w-full h-[340px] sm:h-[380px]">
+                        <canvas id="hr-canvas"></canvas>
+                    </div>
                 </div>
 
                 <div class="bg-blue-50 p-6 rounded-2xl border border-blue-100">
@@ -289,6 +295,7 @@
         const defaultCamera = { radius: 8, theta: 0.4, phi: 1.15 };
         const cameraState = { ...defaultCamera };
         let trackPoints = [];
+        let lastTrackMass = null;
         let challengeTarget = null;
 
         // ---------- physics (schematic teaching model) ----------
@@ -378,6 +385,12 @@
                         remnant = isBH ? 'bh' : 'ns';
                     }
                 }
+            }
+
+            // Keep L on the H-R axes and restore Stefan–Boltzmann consistency: R = R☉ √(L/L☉) / (T/T☉)²
+            if (stage !== 'bh' && stage !== 'ns' && stage !== 'sn') {
+                L = clamp(L, 1e-4, 1e6);
+                if (T > 0) R = Math.sqrt(Math.max(L, 1e-12)) / Math.pow(T / TSUN, 2);
             }
 
             return {
@@ -531,6 +544,10 @@
         }
 
         function initThree() {
+            if (typeof THREE === 'undefined') {
+                if (window.PhysicsGlOverlay && PhysicsGlOverlay.showError) PhysicsGlOverlay.showError();
+                return false;
+            }
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x020617);
             clock = new THREE.Clock();
@@ -604,6 +621,7 @@
 
             setupCameraControls();
             resetCameraView();
+            return true;
         }
 
         function visualRadius(R) {
@@ -612,6 +630,7 @@
         }
 
         function updateStarVisual(d) {
+            if (!starMesh || !scene) return;
             const col = d.stage === 'bh' ? new THREE.Color(0x0f172a) : tempToColor(d.T || TSUN);
             const vr = visualRadius(d.R);
             starMesh.visible = d.stage !== 'bh' && d.stage !== 'ns' && !(d.stage === 'sn' && snFlash > 0.8);
@@ -711,14 +730,16 @@
         }
 
         function drawHR() {
-            const parent = hrCanvas.parentElement;
+            const wrap = document.getElementById('hr-wrap') || hrCanvas.parentElement;
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            const w = Math.max(parent.clientWidth - 8, 280);
-            const h = Math.max(parent.clientHeight - 8, 280);
-            hrCanvas.width = w * dpr;
-            hrCanvas.height = h * dpr;
-            hrCanvas.style.width = w + 'px';
-            hrCanvas.style.height = h + 'px';
+            const w = Math.max(wrap.clientWidth, 1);
+            const h = Math.max(wrap.clientHeight, 1);
+            if (w <= 1 || h <= 1) return;
+            const tw = Math.round(w * dpr), th = Math.round(h * dpr);
+            if (hrCanvas.width !== tw || hrCanvas.height !== th) {
+                hrCanvas.width = tw;
+                hrCanvas.height = th;
+            }
             hrCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
             hrCtx.fillStyle = '#ffffff';
@@ -794,9 +815,12 @@
                 hrCtx.lineWidth = 2;
                 hrCtx.setLineDash([4, 3]);
                 hrCtx.beginPath();
-                trackPoints.forEach((p, i) => {
+                let started = false;
+                trackPoints.forEach((p) => {
+                    if (p.stage === 'bh' || p.T <= 0) { started = false; return; }
                     const x = hrX(p.T, w), y = hrY(p.L, h);
-                    if (i === 0) hrCtx.moveTo(x, y); else hrCtx.lineTo(x, y);
+                    if (!started) { hrCtx.moveTo(x, y); started = true; }
+                    else hrCtx.lineTo(x, y);
                 });
                 hrCtx.stroke();
                 hrCtx.setLineDash([]);
@@ -804,6 +828,7 @@
 
             // Known stars
             KNOWN_STARS.forEach((s) => {
+                if (state.challenge === s.id && !challengeTarget) return;
                 const x = hrX(s.T, w), y = hrY(s.L, h);
                 const selected = state.selectedKnown === s.id;
                 hrCtx.beginPath();
@@ -819,23 +844,30 @@
                 hrCtx.fillText(t(s.nameKey), x + 8, y - 6);
             });
 
-            // Current star
+            // Current star — black holes are non-luminous and sit off the H-R axes
             const d = state.display;
-            const cx = hrX(d.T, w), cy = hrY(Math.max(d.L, 1e-6), h);
-            const col = tempToColor(d.T);
-            hrCtx.beginPath();
-            hrCtx.arc(cx, cy, 9, 0, Math.PI * 2);
-            hrCtx.fillStyle = '#' + col.getHexString();
-            hrCtx.fill();
-            hrCtx.strokeStyle = '#0f172a';
-            hrCtx.lineWidth = 2;
-            hrCtx.stroke();
-            hrCtx.beginPath();
-            hrCtx.moveTo(cx - 12, cy); hrCtx.lineTo(cx + 12, cy);
-            hrCtx.moveTo(cx, cy - 12); hrCtx.lineTo(cx, cy + 12);
-            hrCtx.strokeStyle = 'rgba(15,23,42,0.35)';
-            hrCtx.lineWidth = 1;
-            hrCtx.stroke();
+            if (d.stage === 'bh' || d.T <= 0) {
+                hrCtx.fillStyle = '#0f172a';
+                hrCtx.font = 'bold 12px Inter, sans-serif';
+                hrCtx.textAlign = 'left';
+                hrCtx.fillText(t('hr.bhNote'), HR.pad.l + 8, HR.pad.t + 16);
+            } else {
+                const cx = hrX(d.T, w), cy = hrY(Math.max(d.L, 1e-6), h);
+                const col = tempToColor(d.T);
+                hrCtx.beginPath();
+                hrCtx.arc(cx, cy, 9, 0, Math.PI * 2);
+                hrCtx.fillStyle = '#' + col.getHexString();
+                hrCtx.fill();
+                hrCtx.strokeStyle = '#0f172a';
+                hrCtx.lineWidth = 2;
+                hrCtx.stroke();
+                hrCtx.beginPath();
+                hrCtx.moveTo(cx - 12, cy); hrCtx.lineTo(cx + 12, cy);
+                hrCtx.moveTo(cx, cy - 12); hrCtx.lineTo(cx, cy + 12);
+                hrCtx.strokeStyle = 'rgba(15,23,42,0.35)';
+                hrCtx.lineWidth = 1;
+                hrCtx.stroke();
+            }
 
             // Challenge target ghost
             if (challengeTarget) {
@@ -872,6 +904,10 @@
         }
 
         function updateSimulation() {
+            if (typeof THREE === 'undefined') {
+                drawHR();
+                return;
+            }
             state.mass = parseFloat(document.getElementById('mass-slider').value);
             state.evol = parseFloat(document.getElementById('evol-slider').value);
             document.getElementById('mass-val').textContent = state.mass.toFixed(1);
@@ -879,7 +915,10 @@
 
             const d = evolveStar(state.mass, state.evol / 100);
             state.display = d;
-            trackPoints = buildTrack(state.mass);
+            if (lastTrackMass !== state.mass) {
+                trackPoints = buildTrack(state.mass);
+                lastTrackMass = state.mass;
+            }
 
             document.getElementById('d-mass').textContent = d.M.toFixed(2) + ' M☉';
             document.getElementById('d-temp').textContent = (d.T >= 1000 ? Math.round(d.T) : d.T.toFixed(0)) + ' K';
@@ -894,6 +933,7 @@
 
         function setPlaying(on) {
             state.playing = on;
+            lastTs = null;
             document.getElementById('play-btn').textContent = t(on ? 'controls.pause' : 'controls.play');
         }
 
@@ -948,6 +988,7 @@
                 }
                 state.selectedKnown = target.id;
                 showStarInfo(target);
+                state.challenge = null;
                 drawHR();
                 return;
             }
@@ -974,9 +1015,14 @@
         }
 
         // ---------- animate ----------
-        function animate() {
-            requestAnimationFrame(animate);
-            const dt = Math.min(clock.getDelta(), 0.05);
+        let lastTs = null;
+        let rafId = null;
+        function animate(ts) {
+            rafId = requestAnimationFrame(animate);
+            if (!clock) return;
+            if (lastTs === null) { lastTs = ts; clock.getDelta(); return; }
+            const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+            lastTs = ts;
             if (state.playing) {
                 state.evol = Math.min(100, state.evol + dt * 8); // ~12.5 s full track
                 document.getElementById('evol-slider').value = state.evol;
@@ -1016,11 +1062,14 @@
 
         function resizeAll() {
             if (renderer && camera) {
-                const w = Math.max(threeContainer.clientWidth, 320);
-                const h = Math.max(threeContainer.clientHeight, 240);
-                renderer.setSize(w, h);
-                camera.aspect = w / h;
-                camera.updateProjectionMatrix();
+                const w = threeContainer.clientWidth;
+                const h = threeContainer.clientHeight;
+                if (w > 0 && h > 0) {
+                    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                    renderer.setSize(w, h);
+                    camera.aspect = w / h;
+                    camera.updateProjectionMatrix();
+                }
             }
             drawHR();
         }
@@ -1089,6 +1138,7 @@
                 'hr.bandRG': 'Red giants',
                 'hr.bandSG': 'Supergiants',
                 'hr.bandWD': 'White dwarfs',
+                'hr.bhNote': 'Black hole remnant — not plotted on the H-R diagram (L ≈ 0).',
                 'star.sun': 'Sun',
                 'star.sirius': 'Sirius',
                 'star.vega': 'Vega',
@@ -1163,6 +1213,7 @@
                 'hr.bandRG': '紅巨星',
                 'hr.bandSG': '超巨星',
                 'hr.bandWD': '白矮星',
+                'hr.bhNote': '黑洞遺骸——不繪於赫羅圖上（L ≈ 0）。',
                 'star.sun': '太陽',
                 'star.sirius': '天狼星',
                 'star.vega': '織女星',
@@ -1174,29 +1225,101 @@
                 'modal.open': '解釋',
                 'modal.title': '恆星與赫羅圖 — HKDSE 選修 1',
                 'modal.body': '<p><b>赫羅圖：</b>以光度對表面溫度作圖（較熱的恆星在左）。<b>主序帶</b>是進行氫燃燒的恆星所形成的對角線帶。</p><p><b>斯特藩－玻爾茲曼定律：</b>$L = 4\\pi R^{2}\\sigma T^{4}$。光度強烈依賴溫度（$T^{4}$）及表面面積（$R^{2}$）。</p><p><b>質量決定歸宿：</b>質量較大的主序星較光亮、壽命較短（$\\tau \\propto M/L$）。質量較低者經紅巨星階段後留下白矮星；約 8 $M_\\odot$ 或以上則經過<b>超巨星</b>階段，並以超新星告終（中子星或黑洞）。</p><p><b>本頁假設：</b>時間軸為示意壓縮；零齡主序採用 $L\\propto M^{3.5}$、$R\\propto M^{0.8}$；巨星／超巨星及遺骸軌跡已簡化；已知恆星數值為經四捨五入的教學數據。顏色編碼：<span class="text-amber-600 font-semibold">琥珀色</span>＝$T$，<span class="text-red-600 font-semibold">紅色</span>＝$R$，<span class="text-green-600 font-semibold">綠色</span>＝$L$。</p>'
+            },
+            'zh-cn': {
+                'nav.back': '返回首页',
+                'page.tag': 'HKDSE • 选修部分 1：天文学与太空科学 • 恒星',
+                'page.title': '恒星的赫罗图与演化',
+                'page.description': '设定恒星的初始质量，观看其在三维空间发光，并在赫罗图上追踪演化轨迹——由主序带经红巨星阶段，最终成为白矮星或超新星遗骸。数值属教学示意，并非精密恒星结构模型。',
+                'page.disclaimer': '教学简化说明：时间轴为示意性压缩；演化轨迹采用适合 HKDSE 的质量－光度关系及斯特藩－玻尔兹曼定律，而非详细恒星结构计算程序。',
+                'controls.title': '参数',
+                'controls.reset': '重设',
+                'controls.mass': '初始质量 ($M / M_\\odot$)',
+                'controls.mass_hint': '质量较小 → 寿命长、红矮星；质量较大 → 寿命短、蓝巨星／超新星。',
+                'controls.evol': '演化进度（示意）',
+                'controls.evol_hint': '时间经大幅压缩以供课堂使用——并非真实的每年对应一秒。',
+                'controls.play': '▶ 播放',
+                'controls.pause': '❚❚ 暂停',
+                'controls.presets': '预设情境',
+                'controls.presetSun': '太阳',
+                'controls.presetRdwarf': '红矮星',
+                'controls.presetBlue': '大质量蓝巨星',
+                'controls.challenge': '小挑战',
+                'controls.chalSirius': '标示天狼星',
+                'controls.chalBetel': '标示参宿四',
+                'controls.chalProx': '标示比邻星',
+                'controls.chalHint': '先选一项挑战，然后在赫罗图上点选你认为该恒星应在的位置。',
+                'controls.chalActive': '请在赫罗图上标示{star}的位置。',
+                'controls.chalOk': '做得好——{star}大致位于该区域。',
+                'controls.chalFail': '尚未准确。紫色圆环显示{star}的教学示意位置。',
+                'data.title': '即时读数',
+                'data.mass': '质量',
+                'data.temp': '表面温度',
+                'data.lum': '光度',
+                'data.radius': '半径',
+                'data.life': '主序寿命',
+                'stage.ms': '主序带',
+                'stage.leave': '离开主序带',
+                'stage.rg': '红巨星',
+                'stage.sg': '超巨星',
+                'stage.pn': '行星状星云',
+                'stage.wd': '白矮星',
+                'stage.sn': '超新星',
+                'stage.ns': '中子星',
+                'stage.bh': '黑洞',
+                'observe.label': '观察重点：',
+                'observe.tip': ' 请比较不同质量恒星在赫罗图上的演化路径与主序寿命长短——质量较大的恒星较早离开主序带，并经过超巨星阶段。',
+                'formula.title': 'HKDSE 关系式',
+                'formula.L': '光度（辐射功率）',
+                'formula.R': '恒星半径',
+                'formula.T': '表面（有效）温度',
+                'formula.sigma': '斯特藩－玻尔兹曼常数',
+                'formula.note': '较冷但体积大得多的红巨星，光度可高于较热的主序星，因为光度随 $R^{2}$ 及 $T^{4}$ 增加。',
+                'three.title': '三维恒星（颜色←温度，大小←半径）',
+                'three.hint': '拖曳旋转 • 双指／滚轮缩放',
+                'legend.temp': '温度 $T$',
+                'legend.radius': '半径 $R$',
+                'legend.lum': '光度 $L$',
+                'hr.title': '赫罗图（Hertzsprung–Russell diagram）',
+                'hr.axes': '温度向右递减 · $\\log L$ 向上',
+                'hr.xlabel': '表面温度 T (K) → 较冷',
+                'hr.ylabel': '光度 L / L☉（对数）',
+                'hr.bandMS': '主序带',
+                'hr.bandRG': '红巨星',
+                'hr.bandSG': '超巨星',
+                'hr.bandWD': '白矮星',
+                'hr.bhNote': '黑洞遗骸——不绘于赫罗图上（L ≈ 0）。',
+                'star.sun': '太阳',
+                'star.sirius': '天狼星',
+                'star.vega': '织女星',
+                'star.proxima': '比邻星',
+                'star.betelgeuse': '参宿四',
+                'star.rigel': '参宿七',
+                'ai.title': '物理说明',
+                'ai.desc': '大多数恒星位于<b>主序带</b>，核心进行氢融合为氦。质量较大的主序星温度较高、光度较大，燃料消耗亦较快。离开主序带后，质量较低的恒星膨胀成为<b>红巨星</b>，而大质量恒星则成为<b>超巨星</b>。类似太阳的恒星最终成为<b>白矮星</b>；质量约超过 8 个太阳质量的恒星则以<b>超新星</b>爆发告终，留下中子星或黑洞。',
+                'modal.open': '解释',
+                'modal.title': '恒星与赫罗图 — HKDSE 选修 1',
+                'modal.body': '<p><b>赫罗图：</b>以光度对表面温度作图（较热的恒星在左）。<b>主序带</b>是进行氢燃烧的恒星所形成的对角线带。</p><p><b>斯特藩－玻尔兹曼定律：</b>$L = 4\\pi R^{2}\\sigma T^{4}$。光度强烈依赖温度（$T^{4}$）及表面面积（$R^{2}$）。</p><p><b>质量决定归宿：</b>质量较大的主序星较光亮、寿命较短（$\\tau \\propto M/L$）。质量较低者经红巨星阶段后留下白矮星；约 8 $M_\\odot$ 或以上则经过<b>超巨星</b>阶段，并以超新星告终（中子星或黑洞）。</p><p><b>本页假设：</b>时间轴为示意压缩；零龄主序采用 $L\\propto M^{3.5}$、$R\\propto M^{0.8}$；巨星／超巨星及遗骸轨迹已简化；已知恒星数值为经四舍五入的教学数据。颜色编码：<span class="text-amber-600 font-semibold">琥珀色</span>＝$T$，<span class="text-red-600 font-semibold">红色</span>＝$R$，<span class="text-green-600 font-semibold">绿色</span>＝$L$。</p>'
             }
         };
 
+        if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
         let currentLang = (window.PhysicsI18n ? PhysicsI18n.get() : (localStorage.getItem('preferred_language') || 'en'));
         if (window.PhysicsI18n) currentLang = PhysicsI18n.normalize(currentLang);
-        if (currentLang === 'zh' || currentLang === 'cn' || currentLang === 'zh-TW' || currentLang === 'zh-CN') {
-            currentLang = 'zh-hk';
-        }
 
         function t(key) {
             return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[key] : translations[currentLang]?.[key]) ?? translations.en?.[key] ?? key;
         }
 
-        function setLanguage(lang) {
+        function setLanguage(lang, persist = true) {
             if (window.PhysicsI18n) lang = PhysicsI18n.normalize(lang);
-            // Prefer zh-hk for Traditional Chinese on this page
-            if (lang === 'zh-cn') lang = 'zh-hk';
-            currentLang = window.PhysicsI18n ? PhysicsI18n.set(lang) : lang;
-            if (!window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
-            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : 'en');
+            currentLang = lang;
+            if (persist && window.PhysicsI18n) PhysicsI18n.set(lang);
+            if (persist && !window.PhysicsI18n) localStorage.setItem('preferred_language', lang);
+            document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
             document.querySelectorAll('[data-i18n]').forEach((el) => {
                 const key = el.getAttribute('data-i18n');
-                const val = translations[lang]?.[key] ?? translations.en?.[key];
+                const val = t(key);
                 if (!val) return;
                 if (key.includes('desc') || key.includes('body') || key.includes('note') || key.includes('hint') || key.includes('disclaimer') || key.includes('chal')) {
                     el.innerHTML = val;
@@ -1211,7 +1334,7 @@
                 btn.classList.toggle('text-blue-600', active);
             });
             document.getElementById('play-btn').textContent = t(state.playing ? 'controls.pause' : 'controls.play');
-            stageCardStyle(state.display.stage);
+            if (state.display) stageCardStyle(state.display.stage);
             if (state.selectedKnown) {
                 const s = KNOWN_STARS.find((x) => x.id === state.selectedKnown);
                 if (s) showStarInfo(s);
@@ -1274,11 +1397,22 @@
 
         window.addEventListener('resize', resizeAll);
 
-        initThree();
+        try {
+            if (window.PhysicsGlOverlay && !PhysicsGlOverlay.checkThree()) {
+                /* overlay already showing */
+            } else {
+                initThree();
+                if (window.PhysicsGlOverlay) PhysicsGlOverlay.ready();
+            }
+        } catch (err) {
+            console.error('Stellar evolution WebGL init failed:', err);
+            if (window.PhysicsGlOverlay) PhysicsGlOverlay.showError(err);
+        }
         syncSliders();
         updateSimulation();
-        setLanguage(currentLang === 'zh-hk' ? 'zh-hk' : 'en');
-        animate();
+        setLanguage(currentLang, false);
+        lastTs = null;
+        if (renderer) requestAnimationFrame(animate);
     </script>
 
     <script src="practice_questions.js"></script>
