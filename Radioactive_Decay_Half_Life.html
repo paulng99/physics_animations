@@ -14,7 +14,8 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     mjx-container { display: inline-block !important; }
-    #three-container { width: 100%; height: 440px; cursor: grab; border-radius: 12px; overflow: hidden; background: #f1f5f9; }
+    #three-container { width: 100%; height: min(58vh, 440px); min-height: 300px; cursor: grab; border-radius: 12px; overflow: hidden; background: #f1f5f9; touch-action: none; }
+    #graphCanvas { display: block; width: 100%; height: 12rem; }
     #three-container:active { cursor: grabbing; }
   </style>
 </head>
@@ -25,6 +26,7 @@
       <div class="flex gap-2">
         <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium bg-blue-600 text-white" data-lang="en" onclick="updateLanguage('en')">EN</button>
         <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" data-lang="zh-hk" onclick="updateLanguage('zh-hk')">繁</button>
+        <button class="lang-btn px-3 py-1 rounded-lg text-sm font-medium text-slate-600 hover:bg-blue-100" data-lang="zh-cn" onclick="updateLanguage('zh-cn')">简</button>
       </div>
     </div>
   </nav>
@@ -93,7 +95,7 @@
           </div>
           <div class="absolute bottom-4 right-4 bg-gray-900/80 text-white px-4 py-2 rounded-full text-xs pointer-events-none" data-i18n="hint">Drag • Wheel • Pinch</div>
         </div>
-        <canvas id="graphCanvas" width="1260" height="220" class="w-full rounded-xl border-2 border-slate-200 bg-white"></canvas>
+        <canvas id="graphCanvas" class="w-full rounded-xl border-2 border-slate-200 bg-white"></canvas>
       </section>
     </div>
   </main>
@@ -110,7 +112,11 @@
         readings: 'Live Data', time: 'Time', remaining: 'Remaining N', activity: 'Activity A',
         theory: 'Theory N(t)', lambda: 'λ = ln2/T½', formulaTitle: 'Formula Bank',
         'legend.alive': 'Undecayed', 'legend.decay': 'Decay flash', 'legend.theory': 'Theory curve',
-        hint: 'Drag • Wheel • Pinch'
+        hint: 'Drag • Wheel • Pinch',
+        resume: 'Resume',
+        'graph.measured': 'Measured',
+        'graph.theory': 'Theory',
+        'graph.t': 't (s)'
       },
       'zh-hk': {
         back: '返回主題頁', tag: '3D HKDSE 放射實驗室',
@@ -122,9 +128,35 @@
         readings: '即時數據', time: '時間', remaining: '剩餘 N', activity: '活度 A',
         theory: '理論 N(t)', lambda: 'λ = ln2/T½', formulaTitle: '公式庫',
         'legend.alive': '未衰變', 'legend.decay': '衰變閃光', 'legend.theory': '理論曲線',
-        hint: '拖曳 • 滾輪 • 雙指縮放'
+        hint: '拖曳 • 滾輪 • 雙指縮放',
+        resume: '繼續',
+        'graph.measured': '量度',
+        'graph.theory': '理論',
+        'graph.t': 't (s)'
+      },
+      'zh-cn': {
+        back: '返回主题页', tag: '3D HKDSE 放射实验室',
+        title: '3D 放射性衰变与半衰期实验室',
+        subtitle: '在 3D 容器中观察随机衰变，并比较测量 N(t) 与指数定律。',
+        controls: '控制面板', n0: '初始核数 N₀', halfLife: '半衰期 T½ (s)', dt: '时间步长 Δt (s)',
+        start: '开始', pause: '暂停', single: '单步', reset: '重置',
+        'preset.fast': 'T½=3s', 'preset.mid': 'T½=8s', 'preset.slow': 'T½=15s',
+        readings: '实时数据', time: '时间', remaining: '剩余 N', activity: '活度 A',
+        theory: '理论 N(t)', lambda: 'λ = ln2/T½', formulaTitle: '公式库',
+        'legend.alive': '未衰变', 'legend.decay': '衰变闪光', 'legend.theory': '理论曲线',
+        hint: '拖曳 • 滚轮 • 双指缩放',
+        resume: '继续',
+        'graph.measured': '测量',
+        'graph.theory': '理论',
+        'graph.t': 't (s)'
       }
     };
+    if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
+    let currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(PhysicsI18n.get()) : 'en';
+    function t(key) {
+      const bundle = window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang) : (translations[currentLang] || translations.en);
+      return (bundle && bundle[key]) || translations.en[key] || key;
+    }
 
     const container = document.getElementById('three-container');
     const graphCanvas = document.getElementById('graphCanvas');
@@ -137,20 +169,33 @@
     const state = {
       running: false, t: 0, N0: 260, N: 260, halfLife: 8, dt: 0.2,
       lastActivity: 0, points: [{ t: 0, N: 260 }], theoryPoints: [{ t: 0, N: 260 }],
-      lastTs: performance.now(), acc: 0
+      theoryRefN: 260, theoryRefT: 0,
+      lastTs: null, acc: 0
     };
+    let graphDirty = true;
+    let sharedParticleGeo = null;
+    let sharedParticleMat = null;
+    let sharedSparkGeo = null;
 
-    function updateLanguage(lang) {
-      (window.PhysicsI18n ? PhysicsI18n.set(lang) : localStorage.setItem('preferred_language', lang));
+    function updateLanguage(lang, persist) {
+      currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+      if (persist !== false) {
+        if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+        else localStorage.setItem('preferred_language', currentLang);
+      }
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        if (translations[lang]?.[key]) el.textContent = translations[lang][key];
+        const val = t(key);
+        if (val) el.textContent = val;
       });
-      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(lang) : (lang === 'zh-hk' ? 'zh-HK' : lang === 'zh-cn' ? 'zh-CN' : 'en');
+      const pauseBtn = document.getElementById('pauseBtn');
+      if (pauseBtn) pauseBtn.textContent = t(!state.running && state.t > 0 ? 'resume' : 'pause');
+      document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-hk' ? 'zh-HK' : currentLang === 'zh-cn' ? 'zh-CN' : 'en');
       document.querySelectorAll('.lang-btn').forEach(btn => {
-        const a = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, lang) : (btn.dataset.lang === lang);
+        const a = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-blue-600', a); btn.classList.toggle('text-white', a); btn.classList.toggle('text-slate-600', !a);
       });
+      graphDirty = true;
     }
 
     function syncControls() {
@@ -163,12 +208,20 @@
       document.getElementById('lambdaOut').textContent = (Math.log(2) / state.halfLife).toFixed(3);
     }
 
+    function ensureSharedAssets() {
+      if (sharedParticleGeo) return;
+      sharedParticleGeo = new THREE.SphereGeometry(0.09, 10, 10);
+      sharedParticleMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4, metalness: 0.1 });
+      sharedSparkGeo = new THREE.SphereGeometry(0.15, 8, 8);
+    }
+
     function rebuildParticles() {
       particles.forEach(p => scene.remove(p.mesh));
       particles = [];
-      const geo = new THREE.SphereGeometry(0.09, 10, 10);
+      ensureSharedAssets();
+      const geo = sharedParticleGeo;
       for (let i = 0; i < state.N0; i++) {
-        const mat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4, metalness: 0.1 });
+        const mat = sharedParticleMat;
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.set((Math.random() - 0.5) * 6.5, (Math.random() - 0.5) * 6.5, (Math.random() - 0.5) * 6.5);
         scene.add(mesh);
@@ -183,7 +236,7 @@
 
     function updateOutputs() {
       const lambda = Math.log(2) / state.halfLife;
-      const theory = state.N0 * Math.exp(-lambda * state.t);
+      const theory = state.theoryRefN * Math.exp(-lambda * (state.t - state.theoryRefT));
       document.getElementById('timeOut').textContent = state.t.toFixed(2) + ' s';
       document.getElementById('remainingOut').textContent = state.N;
       document.getElementById('activityOut').textContent = state.lastActivity.toFixed(2) + ' s⁻¹';
@@ -192,8 +245,9 @@
     }
 
     function spawnSpark(pos) {
+      ensureSharedAssets();
       const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.15, 8, 8),
+        sharedSparkGeo,
         new THREE.MeshBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 1 })
       );
       mesh.position.copy(pos);
@@ -218,33 +272,59 @@
       state.N -= decayed;
       state.lastActivity = decayed / state.dt;
       state.t += state.dt;
-      const theory = state.N0 * Math.pow(0.5, state.t / state.halfLife);
+      const theory = state.theoryRefN * Math.pow(0.5, (state.t - state.theoryRefT) / state.halfLife);
       state.points.push({ t: state.t, N: state.N });
       state.theoryPoints.push({ t: state.t, N: theory });
       updateOutputs();
+      graphDirty = true;
     }
 
     function resetSim() {
       syncControls();
       state.running = false; state.t = 0; state.lastActivity = 0; state.acc = 0;
+      state.theoryRefN = state.N0;
+      state.theoryRefT = 0;
       state.points = [{ t: 0, N: state.N0 }];
       state.theoryPoints = [{ t: 0, N: state.N0 }];
-      sparks.forEach(s => scene.remove(s.mesh)); sparks = [];
+      sparks.forEach(s => {
+        scene.remove(s.mesh);
+        if (s.mesh.material) s.mesh.material.dispose();
+      });
+      sparks = [];
       rebuildParticles();
       updateOutputs();
+      graphDirty = true;
+      const pauseBtn = document.getElementById('pauseBtn');
+      if (pauseBtn) pauseBtn.textContent = t('pause');
+    }
+
+    function fitGraphCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = graphCanvas.getBoundingClientRect();
+      const w = Math.max(1, Math.round(rect.width));
+      const h = Math.max(1, Math.round(rect.height) || 192);
+      const tw = Math.round(w * dpr);
+      const th = Math.round(h * dpr);
+      if (graphCanvas.width !== tw || graphCanvas.height !== th) {
+        graphCanvas.width = tw;
+        graphCanvas.height = th;
+      }
+      gCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w, h };
     }
 
     function drawGraph() {
-      gCtx.clearRect(0, 0, graphCanvas.width, graphCanvas.height);
+      const { w: W, h: H } = fitGraphCanvas();
+      gCtx.clearRect(0, 0, W, H);
       gCtx.fillStyle = '#ffffff';
-      gCtx.fillRect(0, 0, graphCanvas.width, graphCanvas.height);
-      const m = 46, w = graphCanvas.width - m * 2, h = graphCanvas.height - m * 2;
+      gCtx.fillRect(0, 0, W, H);
+      const m = 46, w = W - m * 2, h = H - m * 2;
       const tMax = Math.max(18, state.points[state.points.length - 1].t + 1);
       const nMax = Math.max(10, state.N0);
       const toX = t => m + (t / tMax) * w;
-      const toY = n => graphCanvas.height - m - (n / nMax) * h;
+      const toY = n => H - m - (n / nMax) * h;
       gCtx.strokeStyle = '#94a3b8'; gCtx.lineWidth = 1.5;
-      gCtx.beginPath(); gCtx.moveTo(m, m); gCtx.lineTo(m, graphCanvas.height - m); gCtx.lineTo(graphCanvas.width - m, graphCanvas.height - m); gCtx.stroke();
+      gCtx.beginPath(); gCtx.moveTo(m, m); gCtx.lineTo(m, H - m); gCtx.lineTo(W - m, H - m); gCtx.stroke();
       gCtx.strokeStyle = '#2563eb'; gCtx.lineWidth = 2.2; gCtx.beginPath();
       state.points.forEach((p, i) => { const x = toX(p.t), y = toY(p.N); if (i === 0) gCtx.moveTo(x, y); else gCtx.lineTo(x, y); });
       gCtx.stroke();
@@ -252,10 +332,10 @@
       state.theoryPoints.forEach((p, i) => { const x = toX(p.t), y = toY(p.N); if (i === 0) gCtx.moveTo(x, y); else gCtx.lineTo(x, y); });
       gCtx.stroke();
       gCtx.fillStyle = '#334155'; gCtx.font = '12px Inter';
-      gCtx.fillText('t (s)', graphCanvas.width - m - 24, graphCanvas.height - m + 18);
+      gCtx.fillText(t('graph.t'), W - m - 24, H - m + 18);
       gCtx.fillText('N', m - 20, m - 8);
-      gCtx.fillStyle = '#2563eb'; gCtx.fillText('Measured', m + 8, m + 14);
-      gCtx.fillStyle = '#d97706'; gCtx.fillText('Theory', m + 90, m + 14);
+      gCtx.fillStyle = '#2563eb'; gCtx.fillText(t('graph.measured'), m + 8, m + 14);
+      gCtx.fillStyle = '#d97706'; gCtx.fillText(t('graph.theory'), m + 90, m + 14);
     }
 
     function updateCameraFromSpherical() {
@@ -313,11 +393,13 @@
       rebuildParticles();
       setupCameraControls();
       updateCameraFromSpherical();
-      animate(performance.now());
+      requestAnimationFrame(animate);
     }
 
     function animate(ts) {
-      const elapsed = Math.min(0.05, (ts - state.lastTs) / 1000);
+      requestAnimationFrame(animate);
+      if (state.lastTs === null) state.lastTs = ts;
+      const elapsed = Math.max(0, Math.min(0.05, (ts - state.lastTs) / 1000));
       state.lastTs = ts;
       if (state.running) {
         state.acc += elapsed;
@@ -329,60 +411,106 @@
       }
 
       const tAnim = ts * 0.001;
-      particles.forEach(p => {
-        if (!p.alive) return;
-        p.mesh.position.add(p.drift);
-        p.mesh.position.y += Math.sin(tAnim + p.phase) * 0.0015;
-        // soft bounce inside chamber
-        ['x', 'y', 'z'].forEach(ax => {
-          if (Math.abs(p.mesh.position[ax]) > 3.4) p.drift[ax] *= -1;
+      if (state.running) {
+        particles.forEach(p => {
+          if (!p.alive) return;
+          p.mesh.position.addScaledVector(p.drift, elapsed * 60);
+          p.mesh.position.y += Math.sin(tAnim + p.phase) * 0.09 * elapsed;
+          ['x', 'y', 'z'].forEach(ax => {
+            if (Math.abs(p.mesh.position[ax]) > 3.4) p.drift[ax] *= -1;
+          });
         });
-      });
+        chamber.rotation.y += 0.09 * elapsed;
+        edges.rotation.copy(chamber.rotation);
+      }
 
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
-        s.age += elapsed;
-        s.mesh.position.add(s.vel);
+        if (state.running) {
+          s.age += elapsed;
+          s.mesh.position.addScaledVector(s.vel, elapsed * 60);
+        }
         s.mesh.material.opacity = Math.max(0, 1 - s.age * 2.5);
         s.mesh.scale.setScalar(1 + s.age * 2);
-        if (s.age > 0.5) { scene.remove(s.mesh); sparks.splice(i, 1); }
+        if (s.age > 0.5) {
+          scene.remove(s.mesh);
+          if (s.mesh.material) s.mesh.material.dispose();
+          sparks.splice(i, 1);
+          graphDirty = true;
+        }
       }
 
-      chamber.rotation.y += 0.0015;
-      edges.rotation.copy(chamber.rotation);
-      renderer.render(scene, camera);
-      drawGraph();
-      requestAnimationFrame(animate);
+      if (renderer && scene && camera) renderer.render(scene, camera);
+      if (graphDirty) {
+        drawGraph();
+        graphDirty = false;
+      }
     }
 
     ['n0', 'halfLife', 'dt'].forEach(id => {
       document.getElementById(id).addEventListener('input', () => {
+        const prevN0 = state.N0;
+        const prevHalf = state.halfLife;
         syncControls();
+        if (id === 'n0' && state.N0 !== prevN0) {
+          resetSim();
+          return;
+        }
+        if (id === 'halfLife' && state.running && state.halfLife !== prevHalf) {
+          const theoryNow = state.N;
+          state.theoryRefN = state.N;
+          state.theoryRefT = state.t;
+          state.theoryPoints = state.theoryPoints.filter(p => p.t <= state.t);
+          if (!state.theoryPoints.length || state.theoryPoints[state.theoryPoints.length - 1].t !== state.t) {
+            state.theoryPoints.push({ t: state.t, N: theoryNow });
+          } else {
+            state.theoryPoints[state.theoryPoints.length - 1].N = theoryNow;
+          }
+          updateOutputs();
+          graphDirty = true;
+          return;
+        }
         if (!state.running) resetSim();
         else updateOutputs();
       });
     });
-    document.getElementById('startBtn').addEventListener('click', () => { state.running = true; });
-    document.getElementById('pauseBtn').addEventListener('click', () => { state.running = false; });
-    document.getElementById('stepBtn').addEventListener('click', () => { state.running = false; decayStep(); });
+    document.getElementById('startBtn').addEventListener('click', () => {
+      state.running = true;
+      state.lastTs = null;
+      const pauseBtn = document.getElementById('pauseBtn');
+      if (pauseBtn) pauseBtn.textContent = t('pause');
+    });
+    document.getElementById('pauseBtn').addEventListener('click', () => {
+      state.running = false;
+      state.lastTs = null;
+      const pauseBtn = document.getElementById('pauseBtn');
+      if (pauseBtn) pauseBtn.textContent = t('resume');
+    });
+    document.getElementById('stepBtn').addEventListener('click', () => {
+      state.running = false;
+      decayStep();
+      const pauseBtn = document.getElementById('pauseBtn');
+      if (pauseBtn) pauseBtn.textContent = t('resume');
+    });
     document.getElementById('resetBtn').addEventListener('click', () => {
       camTheta = defaultCam.theta; camPhi = defaultCam.phi; camRadius = defaultCam.radius;
       updateCameraFromSpherical(); resetSim();
     });
-    document.getElementById('presetFast').addEventListener('click', () => { document.getElementById('halfLife').value = 3; syncControls(); if (!state.running) resetSim(); });
-    document.getElementById('presetMid').addEventListener('click', () => { document.getElementById('halfLife').value = 8; syncControls(); if (!state.running) resetSim(); });
-    document.getElementById('presetSlow').addEventListener('click', () => { document.getElementById('halfLife').value = 15; syncControls(); if (!state.running) resetSim(); });
+    document.getElementById('presetFast').addEventListener('click', () => { document.getElementById('halfLife').value = 3; document.getElementById('halfLife').dispatchEvent(new Event('input')); });
+    document.getElementById('presetMid').addEventListener('click', () => { document.getElementById('halfLife').value = 8; document.getElementById('halfLife').dispatchEvent(new Event('input')); });
+    document.getElementById('presetSlow').addEventListener('click', () => { document.getElementById('halfLife').value = 15; document.getElementById('halfLife').dispatchEvent(new Event('input')); });
 
     window.addEventListener('resize', () => {
-      if (!camera) return;
+      if (!camera || !renderer || !container.offsetHeight) return;
       camera.aspect = container.offsetWidth / Math.max(container.offsetHeight, 1);
       camera.updateProjectionMatrix();
       renderer.setSize(container.offsetWidth, container.offsetHeight);
+      graphDirty = true;
     });
 
-    updateLanguage((window.PhysicsI18n ? PhysicsI18n.get() : 'en'));
+    updateLanguage((window.PhysicsI18n ? PhysicsI18n.get() : 'en'), false);
     syncControls();
-    initThree();
+    if (typeof THREE !== 'undefined') initThree();
     updateOutputs();
   </script>
 

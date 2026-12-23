@@ -65,7 +65,10 @@
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-5">
                     <div class="flex justify-between items-center pb-3 border-b border-slate-100">
                         <h2 class="font-bold text-slate-800" data-i18n="controls.title">Controls</h2>
-                        <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:text-blue-700" data-i18n="controls.reset">Reset</button>
+                        <div class="flex gap-2">
+                            <button id="pauseBtn" class="text-xs font-bold text-slate-600 hover:text-blue-700" data-i18n="controls.pause">Pause</button>
+                            <button id="resetBtn" class="text-xs font-bold text-blue-600 hover:text-blue-700" data-i18n="controls.reset">Reset</button>
+                        </div>
                     </div>
 
                     <div>
@@ -91,7 +94,7 @@
                             <label class="text-sm font-medium text-slate-700" data-i18n="controls.q">Charge q (μC)</label>
                             <span id="qOut" class="text-sm font-bold font-mono text-red-600">+2.0</span>
                         </div>
-                        <input type="range" id="qSlider" min="-10" max="10" step="0.2" value="2">
+                        <input type="range" id="qSlider" min="-10" max="10" step="0.1" value="2">
                     </div>
 
                     <div>
@@ -262,12 +265,10 @@ let fieldArrows = [];
 let chargeLabels = [];
 
 const container = document.getElementById('three-container');
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -PLANE_Y);
-const hitPoint = new THREE.Vector3();
-const _v = new THREE.Vector3();
-const X_AXIS = new THREE.Vector3(1, 0, 0);
+let raycaster, pointer, dragPlane, hitPoint, _v, X_AXIS;
+let lastTs = null;
+let rafId = null;
+let paused = false;
 
 let isCameraDrag = false, isDraggingObject = false;
 let startCamX = 0, startCamY = 0;
@@ -276,6 +277,8 @@ const CAM_DEFAULT = { theta: 0.5, phi: 1.08, radius: 14 };
 let dragKind = null, dragIndex = -1;
 let lastTouchDist = null, lastTouchX = null, lastTouchY = null;
 let flowT = 0;
+let particleGeo = null;
+let particleMat = null;
 
 function t(key) {
     return (window.PhysicsI18n ? PhysicsI18n.resolve(translations, currentLang)[key] : translations[currentLang]?.[key]) ?? translations.en?.[key] ?? key;
@@ -303,18 +306,24 @@ function makeSprite(text, color, size) {
     return spr;
 }
 
+function isArrowHelperSharedGeometry(obj) {
+    return obj && obj.parent && obj.parent.type === 'ArrowHelper';
+}
+
 function clearGroup(group) {
     const disposed = new Set();
     while (group.children.length) {
         const child = group.children[0];
         group.remove(child);
-        if (child.geometry) child.geometry.dispose();
-        const mats = child.material ? (Array.isArray(child.material) ? child.material : [child.material]) : [];
-        mats.forEach(m => {
-            if (!m || disposed.has(m)) return;
-            disposed.add(m);
-            if (m.map) m.map.dispose();
-            m.dispose();
+        child.traverse((obj) => {
+            if (obj.geometry && obj.geometry !== particleGeo && !isArrowHelperSharedGeometry(obj)) obj.geometry.dispose();
+            const mats = obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
+            mats.forEach(m => {
+                if (!m || m === particleMat || disposed.has(m)) return;
+                disposed.add(m);
+                if (m.map) m.map.dispose();
+                m.dispose();
+            });
         });
     }
 }
@@ -399,6 +408,7 @@ function rebuildFieldLines() {
             const sz = c.z + d.z * 0.42;
             const pts = traceELine(sx, sy, sz, sign, idx);
             if (pts.length < 4) continue;
+            if (sign < 0) pts.reverse();
             fieldPolylines.push(pts);
             const geom = new THREE.BufferGeometry().setFromPoints(pts);
             fieldLinesGroup.add(new THREE.Line(geom, mat));
@@ -411,11 +421,11 @@ function rebuildParticles() {
     clearGroup(particlesGroup);
     flowParticles = [];
     if (!state.showFlow || !fieldPolylines.length) return;
-    const geo = new THREE.SphereGeometry(0.08, 8, 8);
-    const mat = new THREE.MeshBasicMaterial({ color: PHYSICS_COLORS.eField });
+    if (!particleGeo) particleGeo = new THREE.SphereGeometry(0.08, 8, 8);
+    if (!particleMat) particleMat = new THREE.MeshBasicMaterial({ color: PHYSICS_COLORS.eField });
     for (let i = 0; i < fieldPolylines.length; i++) {
         for (let k = 0; k < 2; k++) {
-            const mesh = new THREE.Mesh(geo, mat);
+            const mesh = new THREE.Mesh(particleGeo, particleMat);
             particlesGroup.add(mesh);
             flowParticles.push({ mesh, line: i, offset: k * 0.5 + i * 0.05 });
         }
@@ -463,6 +473,7 @@ function updateEArrows() {
 }
 
 function syncChargeMeshes() {
+    if (!testMesh) return;
     state.charges.forEach((c, i) => {
         const mesh = chargeMeshes[i];
         if (!mesh) return;
@@ -488,6 +499,7 @@ function syncChargeMeshes() {
 }
 
 function updateTestVectors() {
+    if (!testMesh || !eArrow || !fArrow) return;
     const { ex, ey, ez } = getNetField(state.test.x, state.test.y, state.test.z);
     const eMag = Math.sqrt(ex * ex + ey * ey + ez * ez);
     const fMag = Math.abs(state.test.q * eMag);
@@ -498,7 +510,8 @@ function updateTestVectors() {
         _v.set(ex, ey, ez).normalize();
         eArrow.position.copy(origin);
         eArrow.setDirection(_v);
-        eArrow.setLength(1.6, 0.32, 0.2);
+        const eLen = Math.min(2.4, 0.45 + 0.28 * Math.log10(1 + eMag * 1e-4));
+        eArrow.setLength(eLen, eLen * 0.22, eLen * 0.14);
         const fDir = state.test.q >= 0 ? _v : _v.clone().negate();
         if (Math.abs(state.test.q) < 1e-12) {
             fArrow.visible = false;
@@ -506,7 +519,8 @@ function updateTestVectors() {
             fArrow.visible = true;
             fArrow.position.copy(origin);
             fArrow.setDirection(fDir);
-            fArrow.setLength(1.15, 0.28, 0.18);
+            const fLen = Math.min(2.1, 0.4 + 0.32 * Math.log10(1 + fMag * 1e6));
+            fArrow.setLength(fLen, fLen * 0.24, fLen * 0.15);
         }
     } else {
         eArrow.visible = false;
@@ -517,7 +531,9 @@ function updateTestVectors() {
     document.getElementById('fOut').textContent = fMag.toExponential(2) + ' N';
     const az = Math.atan2(ez, ex) * 180 / Math.PI;
     const el = Math.atan2(ey, Math.hypot(ex, ez)) * 180 / Math.PI;
-    document.getElementById('dirOut').textContent = eMag > 1e-8 ? `az ${az.toFixed(0)}°  el ${el.toFixed(0)}°` : '—';
+    document.getElementById('dirOut').textContent = eMag > 1e-8
+        ? `${t('dir.az')} ${az.toFixed(0)}°  ${t('dir.el')} ${el.toFixed(0)}°`
+        : '—';
     const s = (v) => (Math.abs(v) < 1e3 ? v.toFixed(0) : v.toExponential(1));
     document.getElementById('compOut').textContent = `${s(ex)}, ${s(ey)}, ${s(ez)}`;
 }
@@ -534,7 +550,9 @@ function updateActiveFromSlider() {
 function syncSliderFromActive() {
     const c = state.charges[state.active];
     document.getElementById('qSlider').value = (c.q * 1e6).toFixed(1);
-    updateActiveFromSlider();
+    const el = document.getElementById('qOut');
+    el.textContent = fmtQ(c.q);
+    el.className = 'text-sm font-bold font-mono ' + (c.q >= 0 ? 'text-red-600' : 'text-blue-600');
 }
 
 function applyPreset(name) {
@@ -736,6 +754,13 @@ function createChargeMesh(c, i) {
 }
 
 function initThree() {
+    if (typeof THREE === 'undefined') return;
+    raycaster = new THREE.Raycaster();
+    pointer = new THREE.Vector2();
+    dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -PLANE_Y);
+    hitPoint = new THREE.Vector3();
+    _v = new THREE.Vector3();
+    X_AXIS = new THREE.Vector3(1, 0, 0);
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0xf1f5f9);
 
@@ -804,12 +829,15 @@ function initThree() {
     rebuildFieldLines();
     placeEArrows();
     updateTestVectors();
-    animate();
+    rafId = requestAnimationFrame(animate);
 }
 
-function animate() {
-    requestAnimationFrame(animate);
-    flowT += 0.01;
+function animate(ts) {
+    rafId = requestAnimationFrame(animate);
+    if (lastTs === null) lastTs = ts;
+    const dt = Math.max(0, Math.min(0.05, (ts - lastTs) / 1000));
+    lastTs = ts;
+    if (!paused) flowT += dt;
     particlesGroup.visible = state.showFlow;
     if (state.showFlow) {
         for (const p of flowParticles) {
@@ -838,8 +866,17 @@ function resetAll() {
     document.getElementById('showFlow').checked = true;
     updateCameraFromSpherical();
     applyPreset('default');
+    paused = false;
+    lastTs = null;
+    const pauseBtn = document.getElementById('pauseBtn');
+    if (pauseBtn) pauseBtn.textContent = t('controls.pause');
 }
 
+document.getElementById('pauseBtn').addEventListener('click', () => {
+    paused = !paused;
+    lastTs = null;
+    document.getElementById('pauseBtn').textContent = t(paused ? 'controls.resume' : 'controls.pause');
+});
 document.getElementById('resetBtn').addEventListener('click', resetAll);
 document.getElementById('activeIndex').addEventListener('change', (e) => {
     state.active = Number(e.target.value);
@@ -899,6 +936,10 @@ const translations = {
         'page.description': 'Place point charges and drag the green test charge. Watch the purple electric field E and the red force F = qE update in 3D.',
         'controls.title': 'Controls',
         'controls.reset': 'Reset',
+        'controls.pause': 'Pause',
+        'controls.resume': 'Resume',
+        'dir.az': 'az',
+        'dir.el': 'el',
         'controls.preset': 'Preset',
         'preset.default': 'Triangle',
         'preset.dipole': 'Dipole',
@@ -936,6 +977,10 @@ const translations = {
         'page.description': '放置點電荷並拖動綠色試探電荷。觀察紫色電場 E 與紅色力 F = qE 在三維中即時更新。',
         'controls.title': '控制面板',
         'controls.reset': '重設',
+        'controls.pause': '暫停',
+        'controls.resume': '繼續',
+        'dir.az': '方位角',
+        'dir.el': '仰角',
         'controls.preset': '預設',
         'preset.default': '三角',
         'preset.dipole': '偶極',
@@ -973,6 +1018,10 @@ const translations = {
         'page.description': '放置点电荷并拖动绿色试探电荷。观察紫色电场 E 与红色力 F = qE 在三维中即时更新。',
         'controls.title': '控制面板',
         'controls.reset': '重置',
+        'controls.pause': '暂停',
+        'controls.resume': '继续',
+        'dir.az': '方位角',
+        'dir.el': '仰角',
         'controls.preset': '预设',
         'preset.default': '三角',
         'preset.dipole': '偶极',
@@ -1006,30 +1055,30 @@ const translations = {
     }
 };
 
-function normalizeLang(raw) {
-    const s = (raw || 'en').toLowerCase();
-    if (s === 'cn' || s === 'zh-cn' || s === 'zh-hans') return 'cn';
-    if (s.startsWith('zh')) return 'zh';
-    return 'en';
-}
-
 if (window.PhysicsI18n) PhysicsI18n.aliasKeys(translations);
-    let currentLang = normalizeLang(window.PhysicsI18n ? PhysicsI18n.get() : localStorage.getItem('preferred_language'));
+    let currentLang = window.PhysicsI18n
+        ? PhysicsI18n.normalize(PhysicsI18n.get())
+        : (localStorage.getItem('preferred_language') || 'en');
 
-function setLanguage(lang) {
-    const _storageLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : lang;
-    currentLang = normalizeLang(lang);
-    if (window.PhysicsI18n) PhysicsI18n.set(_storageLang);
-    else localStorage.setItem('preferred_language', _storageLang);
-    document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-cn' || currentLang === 'cn' ? 'zh-CN' : currentLang === 'zh-hk' || currentLang === 'zh' ? 'zh-HK' : 'en');
+function setLanguage(lang, persist) {
+    currentLang = window.PhysicsI18n ? PhysicsI18n.normalize(lang) : (lang || 'en');
+    if (persist !== false) {
+        if (window.PhysicsI18n) PhysicsI18n.set(currentLang);
+        else localStorage.setItem('preferred_language', currentLang);
+    }
+    document.documentElement.lang = window.PhysicsI18n ? PhysicsI18n.htmlLang(currentLang) : (currentLang === 'zh-cn' ? 'zh-CN' : currentLang === 'zh-hk' ? 'zh-HK' : 'en');
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        const val = translations[currentLang]?.[key];
+        if (key === 'controls.pause') return;
+        const val = t(key);
         if (!val) return;
         if (el.tagName === 'OPTION') el.textContent = val;
         else if (key.includes('desc') || key.includes('description')) el.innerHTML = val;
         else el.textContent = val;
     });
+    const pauseBtn = document.getElementById('pauseBtn');
+    if (pauseBtn) pauseBtn.textContent = t(paused ? 'controls.resume' : 'controls.pause');
+    updateTestVectors();
     document.querySelectorAll('.lang-btn').forEach(btn => {
         const active = window.PhysicsI18n ? PhysicsI18n.matchButton(btn.dataset.lang, currentLang) : (btn.dataset.lang === currentLang);
         btn.classList.toggle('bg-white', active);
@@ -1040,8 +1089,8 @@ function setLanguage(lang) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-    setLanguage(currentLang);
     initThree();
+    setLanguage(currentLang, false);
 });
 </script>
 
